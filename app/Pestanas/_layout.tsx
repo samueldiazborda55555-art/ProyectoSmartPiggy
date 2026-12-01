@@ -1,13 +1,21 @@
 
-import { Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import IconoPestana from "@/components/disposicion/IconoPestana";
 import { colores } from "@/constants/colores";
 import { medidas, radios } from "@/constants/espaciado";
+import { useSesion } from "@/hooks/useSesion";
 
 export default function LayoutPestanas() {
   const insets = useSafeAreaInsets();
+  const { usuario,cargando } = useSesion();
+
+  // Mientras Firebase responde, no se dibuja nada
+if (cargando) return null;
+
+// Sin sesión, las pestañas se desmontan y sus oyentes se cancelan
+if (!usuario) return <Redirect href="/Introduccion" />;
 
   return (
         <Tabs
