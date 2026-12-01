@@ -1,11 +1,10 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-    Alert,
-    Pressable,
-    StyleSheet,
-    Text,
-    View,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 
 import EncabezadoPantalla from "@/components/disposicion/EncabezadoPantalla";
@@ -14,9 +13,10 @@ import CampoContrasena from "@/components/ui/CampoContrasena";
 import { colores } from "@/constants/colores";
 import { cambiarContrasena as cambiarContrasenaFirebase } from "@/servicios/servicioAutenticacion";
 import { traducirErrorFirebase } from "@/utilidades/erroresFirebase";
+import { mostrarAlerta } from "@/utilidades/mostrarAlerta";
 import {
-    errorConfirmacion,
-    errorContrasena,
+  errorConfirmacion,
+  errorContrasena,
 } from "@/utilidades/validadores";
 
 type Errores = {
@@ -67,7 +67,7 @@ export default function CambiarContrasena() {
         },
       });
     } catch (error) {
-      Alert.alert("No se pudo cambiar la contraseña", traducirErrorFirebase(error));
+      mostrarAlerta("No se pudo cambiar la contraseña", traducirErrorFirebase(error));
     } finally {
       setCargando(false);
     }
