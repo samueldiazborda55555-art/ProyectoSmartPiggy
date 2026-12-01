@@ -11,8 +11,9 @@ import {
   updateProfile,
   type User,
 } from "firebase/auth";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 
+import { limpiarDatosLocales } from "./almacenLocal";
 import { auth, db } from "./firebase";
 
 export type DatosPerfil = {
@@ -51,6 +52,8 @@ export async function iniciarSesion(correo: string, contrasena: string) {
 }
 
 export async function cerrarSesion() {
+  // Primero se limpia lo local y luego se cierra la sesión
+  await limpiarDatosLocales();
   await signOut(auth);
 }
 
@@ -63,12 +66,6 @@ export function escucharSesion(callback: (usuario: User | null) => void) {
 // Firebase envía un correo con un enlace para crear la contraseña nueva
 export async function recuperarContrasena(correo: string) {
   await sendPasswordResetEmail(auth, correo);
-}
-
-// Lee el perfil guardado en Firestore (nombre, teléfono, etc.)
-export async function obtenerPerfil(idUsuario: string) {
-  const resultado = await getDoc(doc(db, "usuarios", idUsuario));
-  return resultado.exists() ? resultado.data() : null;
 }
 
 // Firebase exige confirmar la contraseña actual antes de cambiarla.
