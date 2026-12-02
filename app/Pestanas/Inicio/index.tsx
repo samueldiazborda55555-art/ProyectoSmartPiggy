@@ -1,7 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import PantallaBase from "@/components/disposicion/PantallaBase";
@@ -9,7 +15,11 @@ import ListaMovimientos from "@/components/finanzas/ListaMovimientos";
 import PresupuestoMensual from "@/components/finanzas/PresupuestoMensual";
 import ProgresoCircular from "@/components/finanzas/ProgresoCircular";
 import ResumenSaldo from "@/components/finanzas/ResumenSaldo";
+import AvisoSinConexion from "@/components/ui/AvisoSinConexion";
 import ControlSegmentado from "@/components/ui/ControlSegmentado";
+import MensajeError from "@/components/ui/MensajeError";
+import PantallaCarga from "@/components/ui/PantallaCarga";
+
 import { colores } from "@/constants/colores";
 import { espaciado, radios } from "@/constants/espaciado";
 import { tipografia } from "@/constants/tipografia";
@@ -23,28 +33,42 @@ import {
 
 const PORCENTAJE_META_DEMO = 40;
 
-const OPCIONES_PERIODO: { valor: Periodo; etiqueta: string }[] = [
+const OPCIONES_PERIODO: {
+  valor: Periodo;
+  etiqueta: string;
+}[] = [
   { valor: "diario", etiqueta: "diario" },
   { valor: "semanal", etiqueta: "semanal" },
   { valor: "mensual", etiqueta: "mensual" },
 ];
 
+type PropsFilaEstadistica = {
+  icono: React.ComponentProps<typeof Ionicons>["name"];
+  etiqueta: string;
+  valor: string;
+};
+
 function FilaEstadistica({
   icono,
   etiqueta,
   valor,
-}: {
-  icono: React.ComponentProps<typeof Ionicons>["name"];
-  etiqueta: string;
-  valor: string;
-}) {
+}: PropsFilaEstadistica) {
   return (
     <View style={styles.filaEstadistica}>
-      <Ionicons name={icono} size={26} color={colores.textoPrincipal} />
+      <Ionicons
+        name={icono}
+        size={26}
+        color={colores.textoPrincipal}
+      />
 
       <View style={styles.textosEstadistica}>
-        <Text style={styles.etiquetaEstadistica}>{etiqueta}</Text>
-        <Text style={styles.valorEstadistica}>{valor}</Text>
+        <Text style={styles.etiquetaEstadistica}>
+          {etiqueta}
+        </Text>
+
+        <Text style={styles.valorEstadistica}>
+          {valor}
+        </Text>
       </View>
     </View>
   );
@@ -52,14 +76,45 @@ function FilaEstadistica({
 
 export default function Inicio() {
   const insets = useSafeAreaInsets();
-  const { movimientos } = useMovimientos();
+
+  const {
+    movimientos,
+    cargando,
+    error,
+    reintentar,
+  } = useMovimientos();
+
   const [periodo, setPeriodo] = useState<Periodo>("mensual");
 
   const hayMovimientos = movimientos.length > 0;
   const resumen = calcularResumen(movimientos);
-
   const visibles = filtrarPorPeriodo(movimientos, periodo);
-  const porcentajeMeta = hayMovimientos ? PORCENTAJE_META_DEMO : 0;
+
+  const porcentajeMeta = hayMovimientos
+    ? PORCENTAJE_META_DEMO
+    : 0;
+
+  // Todos los hooks deben estar antes de estos retornos.
+  if (cargando) {
+    return (
+      <PantallaCarga mensaje="Cargando tus movimientos..." />
+    );
+  }
+
+  if (error) {
+    return (
+      <PantallaBase conBarra titulo="Inicio">
+        <AvisoSinConexion />
+
+        <MensajeError
+          mensaje={error}
+          onReintentar={() => {
+            void reintentar();
+          }}
+        />
+      </PantallaBase>
+    );
+  }
 
   return (
     <PantallaBase
@@ -68,30 +123,58 @@ export default function Inicio() {
         <View
           style={[
             styles.zonaSuperior,
-            { paddingTop: insets.top + espaciado.md },
+            {
+              paddingTop: insets.top + espaciado.md,
+            },
           ]}
         >
           <View style={styles.cabecera}>
             <View style={styles.saludo}>
               <View style={styles.avatar}>
-                <Ionicons name="person" size={20} color={colores.secundario} />
+                <Ionicons
+                  name="person"
+                  size={20}
+                  color={colores.secundario}
+                />
               </View>
 
-              <Text style={styles.textoSaludo}>Hola, Bienvenido</Text>
+              <Text style={styles.textoSaludo}>
+                Hola, Bienvenido
+              </Text>
             </View>
 
-            <TouchableOpacity
-              onPress={() => router.push("/Notificaciones")}
-              hitSlop={10}
-              style={styles.campana}
-              accessibilityLabel="Ver notificaciones"
-            >
-              <Ionicons
-                name="notifications-outline"
-                size={20}
-                color={colores.textoEtiqueta}
-              />
-            </TouchableOpacity>
+            <View style={styles.accionesCabecera}>
+              {/* Acceso al chat: solo aparece en Inicio. */}
+              <TouchableOpacity
+                onPress={() => router.push("/Premium/Chat")}
+                activeOpacity={0.8}
+                hitSlop={6}
+                style={styles.botonChat}
+                accessibilityRole="button"
+                accessibilityLabel="Abrir chat AlcancIA"
+              >
+                <Image
+                  source={require("../../../assets/images/icono-chat.png")}
+                  style={styles.imagenChat}
+                  resizeMode="contain"
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => router.push("/Notificaciones")}
+                activeOpacity={0.8}
+                hitSlop={6}
+                style={styles.campana}
+                accessibilityRole="button"
+                accessibilityLabel="Ver notificaciones"
+              >
+                <Ionicons
+                  name="notifications-outline"
+                  size={20}
+                  color={colores.textoEtiqueta}
+                />
+              </TouchableOpacity>
+            </View>
           </View>
 
           <ResumenSaldo
@@ -103,12 +186,18 @@ export default function Inicio() {
         </View>
       }
     >
+      <AvisoSinConexion />
+
       <View style={styles.tarjeta}>
         <View style={styles.metas}>
           <ProgresoCircular
             porcentaje={porcentajeMeta}
             tamano={64}
-            colorFondo={hayMovimientos ? "transparent" : colores.textoPrincipal}
+            colorFondo={
+              hayMovimientos
+                ? "transparent"
+                : colores.textoPrincipal
+            }
           >
             {hayMovimientos ? (
               <Ionicons
@@ -117,11 +206,15 @@ export default function Inicio() {
                 color={colores.textoPrincipal}
               />
             ) : (
-              <Text style={styles.porcentajeMeta}>0%</Text>
+              <Text style={styles.porcentajeMeta}>
+                0%
+              </Text>
             )}
           </ProgresoCircular>
 
-          <Text style={styles.etiquetaMetas}>{"Ahorro En\nMetas"}</Text>
+          <Text style={styles.etiquetaMetas}>
+            {"Ahorro En\nMetas"}
+          </Text>
         </View>
 
         <View style={styles.divisorVertical} />
@@ -137,23 +230,31 @@ export default function Inicio() {
 
           <FilaEstadistica
             icono="restaurant-outline"
-            etiqueta="Comida dee la semana pasada"
+            etiqueta="Comida de la semana pasada"
             valor={`-${formatearMoneda(resumen.comidaSemana)}`}
           />
         </View>
       </View>
 
-      {/* Visible para usuarios con movimientos y sin movimientos. */}
+      {/* Disponible también cuando no hay movimientos. */}
       <TouchableOpacity
         style={styles.botonAgregarIngreso}
         activeOpacity={0.8}
-        onPress={() => router.push("/Pestanas/Inicio/Agregar-ingreso")}
+        onPress={() =>
+          router.push("/Pestanas/Inicio/Agregar-ingreso")
+        }
         accessibilityRole="button"
         accessibilityLabel="Agregar ingresos"
       >
-        <Ionicons name="add-circle" size={21} color={colores.textoClaro} />
+        <Ionicons
+          name="add-circle"
+          size={21}
+          color={colores.textoClaro}
+        />
 
-        <Text style={styles.textoAgregarIngreso}>Agregar ingresos</Text>
+        <Text style={styles.textoAgregarIngreso}>
+          Agregar ingresos
+        </Text>
       </TouchableOpacity>
 
       <View style={styles.selector}>
@@ -167,10 +268,16 @@ export default function Inicio() {
       {!hayMovimientos ? (
         <View style={styles.vacio}>
           <View style={styles.iconoVacio}>
-            <Ionicons name="wallet-outline" size={26} color={colores.acento} />
+            <Ionicons
+              name="wallet-outline"
+              size={26}
+              color={colores.acento}
+            />
           </View>
 
-          <Text style={styles.tituloVacio}>Aún no tienes movimientos</Text>
+          <Text style={styles.tituloVacio}>
+            Aún no tienes movimientos
+          </Text>
 
           <Text style={styles.textoVacio}>
             {
@@ -200,16 +307,21 @@ const styles = StyleSheet.create({
     paddingBottom: espaciado.xl,
     gap: espaciado.md,
   },
+
   cabecera: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: espaciado.sm,
   },
+
   saludo: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: espaciado.sm + 2,
   },
+
   avatar: {
     width: 40,
     height: 40,
@@ -220,11 +332,34 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+
   textoSaludo: {
     ...tipografia.subtitulo,
+    flexShrink: 1,
     fontSize: 17,
     color: colores.textoPrincipal,
   },
+
+  accionesCabecera: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: espaciado.sm,
+  },
+
+  botonChat: {
+  width: 34,
+  height: 34,
+  borderRadius: 17,
+  backgroundColor: colores.mentaClara,
+  alignItems: "center",
+  justifyContent: "center",
+},
+
+  imagenChat: {
+    width: 35,
+    height: 35,
+  },
+
   campana: {
     width: 34,
     height: 34,
@@ -233,6 +368,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+
   tarjeta: {
     flexDirection: "row",
     alignItems: "center",
@@ -240,53 +376,64 @@ const styles = StyleSheet.create({
     borderRadius: radios.tarjeta,
     padding: espaciado.md,
   },
+
   metas: {
     alignItems: "center",
     width: 92,
   },
+
   porcentajeMeta: {
     ...tipografia.etiqueta,
     color: colores.textoPrincipal,
   },
+
   etiquetaMetas: {
     ...tipografia.pequeno,
     color: colores.textoPrincipal,
     textAlign: "center",
     marginTop: espaciado.xs,
   },
+
   divisorVertical: {
     width: 1.5,
     alignSelf: "stretch",
     backgroundColor: colores.textoPrincipal,
     marginHorizontal: espaciado.md - 4,
   },
+
   estadisticas: {
     flex: 1,
   },
+
   divisorHorizontal: {
     height: 1.5,
     backgroundColor: colores.textoPrincipal,
     marginVertical: espaciado.sm,
   },
+
   filaEstadistica: {
     flexDirection: "row",
     alignItems: "center",
     gap: espaciado.sm,
   },
+
   textosEstadistica: {
     flex: 1,
   },
+
   etiquetaEstadistica: {
     ...tipografia.pequeno,
     fontSize: 11,
     lineHeight: 14,
     color: colores.textoPrincipal,
   },
+
   valorEstadistica: {
     fontFamily: "Poppins_700Bold",
     fontSize: 14,
     color: colores.textoPrincipal,
   },
+
   botonAgregarIngreso: {
     width: "100%",
     minHeight: 44,
@@ -300,20 +447,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
+
   textoAgregarIngreso: {
     fontFamily: "Poppins_500Medium",
     fontSize: 14,
     color: colores.textoClaro,
   },
+
   selector: {
     marginTop: espaciado.md,
     marginBottom: espaciado.sm,
   },
+
   vacio: {
     alignItems: "center",
     marginTop: espaciado.md,
     gap: espaciado.sm,
   },
+
   iconoVacio: {
     width: 44,
     height: 44,
@@ -322,6 +473,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+
   tituloVacio: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 14,
@@ -329,12 +481,14 @@ const styles = StyleSheet.create({
     marginTop: espaciado.xs,
     textAlign: "center",
   },
+
   textoVacio: {
     ...tipografia.pequeno,
     color: colores.textoPrincipal,
     textAlign: "center",
     marginBottom: espaciado.sm,
   },
+
   sinPeriodo: {
     ...tipografia.texto,
     color: colores.textoSecundario,

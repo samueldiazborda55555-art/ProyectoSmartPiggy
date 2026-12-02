@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
+import type { ComponentProps } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -10,10 +11,14 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import PantallaBase from "@/components/disposicion/PantallaBase";
+import AvisoSinConexion from "@/components/ui/AvisoSinConexion";
+import MensajeError from "@/components/ui/MensajeError";
 import ModalConfirmacion from "@/components/ui/ModalConfirmacion";
+import PantallaCarga from "@/components/ui/PantallaCarga";
 import { colores } from "@/constants/colores";
+import { usePerfil } from "@/hooks/usePerfil";
 
-type NombreIcono = React.ComponentProps<typeof Ionicons>["name"];
+type NombreIcono = ComponentProps<typeof Ionicons>["name"];
 
 type OpcionPerfilProps = {
   icono: NombreIcono;
@@ -32,6 +37,7 @@ function OpcionPerfil({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={texto}
       style={({ pressed }) => [
         styles.opcion,
         pressed && styles.presionado,
@@ -50,24 +56,55 @@ function OpcionPerfil({
         />
       </View>
 
-      <Text style={styles.textoOpcion}>{texto}</Text>
+      <Text style={styles.textoOpcion}>
+        {texto}
+      </Text>
     </Pressable>
   );
 }
 
 export default function Perfil() {
   const insets = useSafeAreaInsets();
+
   const [mostrarCierre, setMostrarCierre] = useState(false);
 
-  // Datos de ejemplo para revisar el diseño.
-  const nombre = "Sara Culma";
-  const identificador = "25030024";
+  const {
+    perfil,
+    idUsuario,
+    cargando,
+    error,
+    reintentar,
+  } = usePerfil();
 
   function confirmarCierre() {
     setMostrarCierre(false);
 
     // Pendiente para Karen:
     // conectar aquí el cierre de sesión real.
+  }
+
+  // Todos los hooks deben estar antes de estos retornos.
+  if (cargando) {
+    return (
+      <PantallaCarga mensaje="Cargando tu perfil..." />
+    );
+  }
+
+  if (error || !perfil) {
+    return (
+      <PantallaBase conBarra titulo="Perfil">
+        <AvisoSinConexion />
+
+        <MensajeError
+          mensaje={
+            error || "No pudimos obtener los datos de tu perfil."
+          }
+          onReintentar={() => {
+            void reintentar();
+          }}
+        />
+      </PantallaBase>
+    );
   }
 
   return (
@@ -102,7 +139,9 @@ export default function Perfil() {
                 />
               </Pressable>
 
-              <Text style={styles.titulo}>Perfil</Text>
+              <Text style={styles.titulo}>
+                Perfil
+              </Text>
 
               <Pressable
                 onPress={() => router.push("/Notificaciones")}
@@ -122,12 +161,22 @@ export default function Perfil() {
         }
       >
         <View style={styles.datosPerfil}>
-          <Text style={styles.nombre}>{nombre}</Text>
+          <Text style={styles.nombre}>
+            {perfil.nombre}
+          </Text>
 
           <Text style={styles.identificador}>
-            <Text style={styles.etiquetaId}>ID: </Text>
-            {identificador}
+            <Text style={styles.etiquetaId}>
+              ID:{" "}
+            </Text>
+
+            {idUsuario}
           </Text>
+        </View>
+
+        {/* Debajo del nombre para conservar la posición de la foto. */}
+        <View style={styles.zonaAviso}>
+          <AvisoSinConexion />
         </View>
 
         <View style={styles.opciones}>
@@ -135,21 +184,27 @@ export default function Perfil() {
             icono="person-outline"
             texto="Editar perfil"
             color={colores.azulClaro}
-            onPress={() => router.push("/Pestanas/Perfil/Editar")}
+            onPress={() =>
+              router.push("/Pestanas/Perfil/Editar")
+            }
           />
 
           <OpcionPerfil
             icono="shield-checkmark-outline"
             texto="Seguridad"
             color={colores.azulMedio}
-            onPress={() => router.push("/Pestanas/Perfil/Seguridad")}
+            onPress={() =>
+              router.push("/Pestanas/Perfil/Seguridad")
+            }
           />
 
           <OpcionPerfil
             icono="settings-outline"
             texto="Configuración"
             color={colores.azul}
-            onPress={() => router.push("/Pestanas/Perfil/Configuracion")}
+            onPress={() =>
+              router.push("/Pestanas/Perfil/Configuracion")
+            }
           />
 
           <OpcionPerfil
@@ -197,23 +252,27 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colores.fondo,
   },
+
   encabezado: {
     backgroundColor: colores.fondo,
     paddingHorizontal: 24,
     paddingBottom: 84,
   },
+
   filaEncabezado: {
     height: 40,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
+
   botonEncabezado: {
     width: 34,
     height: 34,
     alignItems: "center",
     justifyContent: "center",
   },
+
   titulo: {
     flex: 1,
     fontFamily: "Poppins_600SemiBold",
@@ -221,6 +280,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: colores.textoPrincipal,
   },
+
   campana: {
     width: 34,
     height: 34,
@@ -229,12 +289,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+
   contenedorFoto: {
     position: "absolute",
     left: 0,
     right: 0,
     alignItems: "center",
   },
+
   foto: {
     width: 96,
     height: 96,
@@ -245,29 +307,39 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+
   datosPerfil: {
     alignItems: "center",
     paddingTop: 40,
   },
+
   nombre: {
     fontFamily: "Poppins_700Bold",
     fontSize: 20,
     color: colores.textoEtiqueta,
     textAlign: "center",
   },
+
   identificador: {
     fontFamily: "Poppins_400Regular",
     fontSize: 12,
     color: colores.textoEtiqueta,
     marginTop: 2,
   },
+
   etiquetaId: {
     fontFamily: "Poppins_600SemiBold",
   },
+
+  zonaAviso: {
+    marginTop: 16,
+  },
+
   opciones: {
-    marginTop: 42,
+    marginTop: 26,
     gap: 18,
   },
+
   opcion: {
     flexDirection: "row",
     alignItems: "center",
@@ -275,6 +347,7 @@ const styles = StyleSheet.create({
     gap: 14,
     paddingVertical: 4,
   },
+
   iconoOpcion: {
     width: 48,
     height: 48,
@@ -282,12 +355,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+
   textoOpcion: {
     flex: 1,
     fontFamily: "Poppins_500Medium",
     fontSize: 14,
     color: colores.textoEtiqueta,
   },
+
   presionado: {
     opacity: 0.7,
   },
