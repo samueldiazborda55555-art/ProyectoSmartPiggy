@@ -156,27 +156,31 @@ export default function DetalleMeta() {
                   <Ionicons name="calendar-outline" size={14} color={colores.textoClaro} />
                 </Pressable>
               </View>
-              {lista.map((a, i) => (
-                <View key={a.id} style={styles.fila}>
-                  <View
-                    style={[
-                      styles.iconoCaja,
-                      { backgroundColor: i % 2 === 0 ? colores.azulClaro : colores.azul },
-                    ]}
-                  >
-                    <MaterialCommunityIcons
-                      name={meta.icono as NombreIcono}
-                      size={22}
-                      color={colores.textoClaro}
-                    />
-                  </View>
-                  <View style={styles.datos}>
-                    <Text style={styles.nombreAporte}>Ahorro {meta.nombre}</Text>
-                    <Text style={styles.fecha}>{formatearFecha(a.fecha)}</Text>
-                  </View>
-                  <Text style={styles.montoAporte}>{dinero(a.monto)}</Text>
+              {lista.map((a) => (
+              <View key={a.id} style={styles.fila}>
+                <View style={styles.iconoCaja}>
+                  <MaterialCommunityIcons
+                    name={meta.icono as NombreIcono}
+                    size={22}
+                    color={colores.textoClaro}
+                  />
                 </View>
-              ))}
+
+                <View style={styles.datos}>
+                  <Text style={styles.nombreAporte}>
+                    Ahorro {meta.nombre}
+                  </Text>
+
+                  <Text style={styles.fecha}>
+                    {formatearFecha(a.fecha)}
+                  </Text>
+                </View>
+
+                <Text style={styles.montoAporte}>
+                  {dinero(a.monto)}
+                </Text>
+              </View>
+            ))}
             </View>
           ))}
 
@@ -245,12 +249,16 @@ const styles = StyleSheet.create({
   },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconoCaja: {
-    width: 40, height: 40, borderRadius: 12,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  width: 40,
+  height: 40,
+  borderRadius: 12,
+  backgroundColor: colores.azulClaro,
+  alignItems: "center",
+  justifyContent: "center",
+},
   datos: { flex: 1 },
   nombreAporte: { fontSize: 13, fontWeight: '600', color: colores.textoPrincipal },
-  fecha: { fontSize: 10, color: colores.azul },
+ fecha: {fontSize: 10,color: colores.textoPrincipal,},
   montoAporte: { fontSize: 13, fontWeight: '600', color: colores.textoPrincipal },
   botonAgregar: {
     alignSelf: 'center', marginTop: 8, paddingVertical: 10, paddingHorizontal: 28,

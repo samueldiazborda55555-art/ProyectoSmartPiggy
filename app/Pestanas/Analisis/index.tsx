@@ -5,22 +5,21 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import PantallaBase from "@/components/disposicion/PantallaBase";
-import BarraProgresoPresupuesto from "@/components/finanzas/BarraProgresoPresupuesto";
 import GraficoIngresosGastos from "@/components/finanzas/GraficoIngresosGastos";
 import MisObjetivos from "@/components/finanzas/MisObjetivos";
+import PresupuestoMensual from "@/components/finanzas/PresupuestoMensual";
 import ResumenSaldo from "@/components/finanzas/ResumenSaldo";
 import ControlSegmentado from "@/components/ui/ControlSegmentado";
 import { colores } from "@/constants/colores";
 import { espaciado, radios } from "@/constants/espaciado";
 import { tipografia } from "@/constants/tipografia";
+import { useAbrirCalendario } from "@/hooks/useAbrirCalendario";
 import { useAnalisis } from "@/hooks/useAnalisis";
 import { useMovimientos } from "@/hooks/useMovimientos";
 import { PeriodoAnalisis } from "@/utilidades/calcularAnalisis";
 import { formatearMoneda } from "@/utilidades/formatearMoneda";
-import { calcularResumen, mensajePresupuesto } from "@/utilidades/resumenFinanciero";
+import { calcularResumen } from "@/utilidades/resumenFinanciero";
 
-// TODO: saldrá de Firebase (es el mismo valor que usa Inicio)
-const PRESUPUESTO_MENSUAL = 20000;
 
 const OPCIONES_PERIODO: { valor: PeriodoAnalisis; etiqueta: string }[] = [
   { valor: "diario", etiqueta: "diario" },
@@ -53,7 +52,9 @@ function TotalAnalisis({ etiqueta, valor, colorIcono, colorValor, girarIcono = f
 }
 
 export default function Analisis() {
+  const abrirCalendario = useAbrirCalendario();
   const insets = useSafeAreaInsets();
+  
   const { movimientos } = useMovimientos();
   const [periodo, setPeriodo] = useState<PeriodoAnalisis>("diario");
 
@@ -62,9 +63,7 @@ export default function Analisis() {
 
   const hayMovimientos = movimientos.length > 0;
   const resumen = calcularResumen(movimientos);
-  const porcentaje = hayMovimientos
-    ? Math.min(100, Math.round((resumen.gastoTotal / PRESUPUESTO_MENSUAL) * 100))
-    : 0;
+  
 
   return (
     <PantallaBase
@@ -90,11 +89,7 @@ export default function Analisis() {
 
           <ResumenSaldo saldoTotal={resumen.saldo} gastoTotal={resumen.gastoTotal} />
 
-          <BarraProgresoPresupuesto
-            porcentaje={porcentaje}
-            meta={hayMovimientos ? PRESUPUESTO_MENSUAL : 0}
-            mensaje={mensajePresupuesto(porcentaje, hayMovimientos)}
-          />
+          <PresupuestoMensual movimientos={movimientos} />
         </View>
       }
     >
@@ -120,20 +115,26 @@ export default function Analisis() {
 
         {/* Íconos verdes arriba a la derecha de la tarjeta (buscar y calendario) */}
         <View style={styles.acciones}>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={styles.botonAccion}
-            onPress={() => {
-              // TODO: abrir la pantalla "Agregar Gastos" (buscar) cuando exista
-            }}
-          >
-            <Ionicons name="search-outline" size={16} color={colores.textoClaro} />
-          </TouchableOpacity>
+                  <TouchableOpacity
+          activeOpacity={0.7}
+          style={styles.botonAccion}
+          onPress={() =>
+            router.push("/Pestanas/Analisis/Buscar" as any)
+          }
+          accessibilityRole="button"
+          accessibilityLabel="Buscar movimientos"
+        >
+          <Ionicons
+            name="search-outline"
+            size={16}
+            color={colores.textoClaro}
+          />
+        </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.7}
             style={styles.botonAccion}
-            onPress={() => router.push("/Pestanas/Analisis/Calendario" as any)}
+            onPress={() => abrirCalendario()}
           >
             <Ionicons name="calendar-outline" size={16} color={colores.textoClaro} />
           </TouchableOpacity>

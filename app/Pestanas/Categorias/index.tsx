@@ -1,3 +1,4 @@
+
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -355,15 +356,15 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_400Regular",
     color: colores.textoPrincipal,
   },
-  botonGuardar: {
-    flex: 1,
-    minHeight: 44,
-    padding: 12,
-    borderRadius: 24,
-    backgroundColor: colores.menta,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+ botonGuardar: {
+  flex: 1,
+  minHeight: 44,
+  padding: 12,
+  borderRadius: 24,
+  backgroundColor: colores.acento,
+  alignItems: "center",
+  justifyContent: "center",
+},
   textoGuardar: {
     fontFamily: "Poppins_500Medium",
     color: colores.textoClaro,

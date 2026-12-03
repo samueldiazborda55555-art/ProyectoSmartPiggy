@@ -1,6 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 import { colores } from "@/constants/colores";
 import { espaciado } from "@/constants/espaciado";
@@ -10,7 +15,6 @@ import { formatearMoneda } from "@/utilidades/formatearMoneda";
 
 type NombreIcono = React.ComponentProps<typeof Ionicons>["name"];
 
-// Ajusta los ids para que coincidan con los de constants/categorias.ts
 const ICONOS: Record<string, NombreIcono> = {
   ingresos: "cash-outline",
   comida: "restaurant-outline",
@@ -25,28 +29,60 @@ const ICONOS: Record<string, NombreIcono> = {
 
 type Props = {
   movimiento: Movimiento;
-  variante?: "inicio" | "azul"; // inicio = cuadros verdes; azul = Movimientos y categorías
+  variante?: "inicio" | "azul";
   onPress?: () => void;
 };
 
-export default function ItemMovimiento({ movimiento, variante = "inicio", onPress }: Props) {
+export default function ItemMovimiento({
+  movimiento,
+  variante = "inicio",
+  onPress,
+}: Props) {
   const esGasto = movimiento.tipo === "gasto";
-  const azul = variante === "azul";
-  const monto = esGasto ? `-${formatearMoneda(movimiento.monto)}` : formatearMoneda(movimiento.monto);
+
+  // La variante solo cambia el fondo del ícono.
+  const colorIcono =
+    variante === "azul"
+      ? colores.azulClaro
+      : colores.verdeIcono;
+
+  // Los montos mantienen sus colores en todas las variantes.
+  const colorMonto = esGasto
+    ? colores.azul
+    : colores.acento;
+
+  const monto = esGasto
+    ? `-${formatearMoneda(movimiento.monto)}`
+    : formatearMoneda(movimiento.monto);
 
   return (
-    <TouchableOpacity activeOpacity={onPress ? 0.7 : 1} onPress={onPress} style={styles.fila}>
-      <View style={[styles.icono, { backgroundColor: azul ? colores.azulClaro : colores.verdeIcono }]}>
+    <TouchableOpacity
+      activeOpacity={onPress ? 0.7 : 1}
+      onPress={onPress}
+      style={styles.fila}
+    >
+      <View
+        style={[
+          styles.icono,
+          { backgroundColor: colorIcono },
+        ]}
+      >
         <Ionicons
-          name={ICONOS[movimiento.categoriaId] ?? "ellipse-outline"}
+          name={
+            ICONOS[movimiento.categoriaId] ??
+            "ellipse-outline"
+          }
           size={24}
           color={colores.textoClaro}
         />
       </View>
 
       <View style={styles.textos}>
-        <Text style={styles.nombre} numberOfLines={1}>{movimiento.nombre}</Text>
-        <Text style={[styles.fecha, { color: azul ? colores.azul : colores.textoPrincipal }]}>
+        <Text style={styles.nombre} numberOfLines={1}>
+          {movimiento.nombre}
+        </Text>
+
+        <Text style={styles.fecha}>
           {formatearFechaHora(movimiento.fecha)}
         </Text>
       </View>
@@ -54,13 +90,23 @@ export default function ItemMovimiento({ movimiento, variante = "inicio", onPres
       {!!movimiento.mensaje && (
         <>
           <View style={styles.divisor} />
-          <Text style={styles.etiqueta} numberOfLines={1}>{movimiento.mensaje}</Text>
+
+          <Text
+            style={styles.etiqueta}
+            numberOfLines={1}
+          >
+            {movimiento.mensaje}
+          </Text>
+
           <View style={styles.divisor} />
         </>
       )}
 
       <Text
-        style={[styles.monto, { color: azul && esGasto ? colores.azul : colores.textoPrincipal }]}
+        style={[
+          styles.monto,
+          { color: colorMonto },
+        ]}
         numberOfLines={1}
       >
         {monto}
@@ -75,6 +121,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: espaciado.sm + 2,
   },
+
   icono: {
     width: 48,
     height: 48,
@@ -83,24 +130,30 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginRight: espaciado.md - 4,
   },
+
   textos: {
     flex: 1,
   },
+
   nombre: {
     fontFamily: "Poppins_500Medium",
     fontSize: 15,
     color: colores.textoPrincipal,
   },
+
   fecha: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 11,
+    color: colores.textoPrincipal,
   },
+
   divisor: {
     width: 1.5,
     height: 28,
     backgroundColor: colores.textoPrincipal,
     marginHorizontal: espaciado.sm,
   },
+
   etiqueta: {
     fontFamily: "Poppins_400Regular",
     fontSize: 12,
@@ -108,6 +161,7 @@ const styles = StyleSheet.create({
     minWidth: 62,
     textAlign: "center",
   },
+
   monto: {
     fontFamily: "Poppins_500Medium",
     fontSize: 14,

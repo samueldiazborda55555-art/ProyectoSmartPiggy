@@ -1,7 +1,7 @@
 import { router, usePathname } from "expo-router";
 
-// Abre el Calendario dentro de la misma pestaña donde está la persona,
-// para que la flecha de atrás vuelva a la pantalla de origen.
+// Abre el calendario dentro de la pestaña actual.
+// mes utiliza valores de 0 a 11: enero = 0, diciembre = 11.
 export function useAbrirCalendario() {
   const ruta = usePathname();
 
@@ -11,8 +11,22 @@ export function useAbrirCalendario() {
       : ruta.includes("/Movimientos")
         ? "/Pestanas/Movimientos"
         : "/Pestanas/Categorias";
-    const params =
-      anio !== undefined && mes !== undefined ? `?anio=${anio}&mes=${mes}` : "";
-    router.push(`${base}/Calendario${params}` as any);
+
+    const fechaValida =
+      anio !== undefined &&
+      mes !== undefined &&
+      Number.isInteger(anio) &&
+      Number.isInteger(mes) &&
+      anio >= 1 &&
+      mes >= 0 &&
+      mes <= 11;
+
+    const parametros = fechaValida
+      ? `?anio=${anio}&mes=${mes}`
+      : "";
+
+    router.push(
+      `${base}/Calendario${parametros}` as any
+    );
   };
 }

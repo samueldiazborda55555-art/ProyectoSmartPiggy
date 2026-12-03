@@ -182,8 +182,11 @@ export default function Inicio() {
             gastoTotal={resumen.gastoTotal}
           />
 
-          <PresupuestoMensual movimientos={movimientos} />
-        </View>
+            <PresupuestoMensual
+              movimientos={movimientos}
+              editable
+            />        
+            </View>
       }
     >
       <AvisoSinConexion />
