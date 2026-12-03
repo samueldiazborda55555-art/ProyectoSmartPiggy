@@ -1,32 +1,66 @@
-import { router, usePathname } from "expo-router";
+import {
+  router,
+  useLocalSearchParams,
+  usePathname,
+} from "expo-router";
 
-// Abre el calendario dentro de la pestaña actual.
-// mes utiliza valores de 0 a 11: enero = 0, diciembre = 11.
+function primerValor(valor: string | string[] | undefined) {
+  return Array.isArray(valor) ? valor[0] : valor;
+}
+
+// mes: enero = 0, diciembre = 11.
 export function useAbrirCalendario() {
   const ruta = usePathname();
 
-  return (anio?: number, mes?: number) => {
-    const base = ruta.includes("/Analisis")
-      ? "/Pestanas/Analisis"
-      : ruta.includes("/Movimientos")
-        ? "/Pestanas/Movimientos"
-        : "/Pestanas/Categorias";
+  const parametros = useLocalSearchParams<{
+    IdCategoria?: string | string[];
+    idCategoria?: string | string[];
+    idMeta?: string | string[];
+  }>();
 
-    const fechaValida =
+  return (anio?: number, mes?: number) => {
+    const esAnalisis = ruta.includes("/Analisis");
+    const esMovimientos = ruta.includes("/Movimientos");
+
+    const pathname = esAnalisis
+      ? "/Pestanas/Analisis/Calendario"
+      : esMovimientos
+        ? "/Pestanas/Movimientos/Calendario"
+        : "/Pestanas/Categorias/Calendario";
+
+    const params: Record<string, string> = {};
+
+    if (
       anio !== undefined &&
       mes !== undefined &&
       Number.isInteger(anio) &&
       Number.isInteger(mes) &&
-      anio >= 1 &&
+      anio >= 100 &&
+      anio <= 9999 &&
       mes >= 0 &&
-      mes <= 11;
+      mes <= 11
+    ) {
+      params.anio = String(anio);
+      params.mes = String(mes);
+    }
 
-    const parametros = fechaValida
-      ? `?anio=${anio}&mes=${mes}`
-      : "";
+    if (!esAnalisis && !esMovimientos) {
+      const idMeta = primerValor(parametros.idMeta);
 
-    router.push(
-      `${base}/Calendario${parametros}` as any
-    );
+      const idCategoria = primerValor(
+        parametros.IdCategoria ?? parametros.idCategoria,
+      );
+
+      if (ruta.includes("/Ahorros/") && idMeta) {
+        params.idMeta = idMeta;
+      } else if (idCategoria) {
+        params.idCategoria = idCategoria;
+      }
+    }
+
+    router.push({
+      pathname,
+      params,
+    });
   };
 }

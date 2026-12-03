@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
 import { colores } from "@/constants/colores";
@@ -9,12 +10,12 @@ import ItemMovimiento from "./ItemMovimiento";
 type Props = {
   movimientos: Movimiento[];
   variante?: "inicio" | "azul";
-  agruparPorMes?: boolean; // true en Movimientos y categorías; false en Inicio
+  agruparPorMes?: boolean;
 };
 
 function claveMes(iso: string) {
-  const f = new Date(iso);
-  return f.getFullYear() * 12 + f.getMonth();
+  const fecha = new Date(iso);
+  return fecha.getFullYear() * 12 + fecha.getMonth();
 }
 
 export default function ListaMovimientos({
@@ -22,31 +23,64 @@ export default function ListaMovimientos({
   variante = "inicio",
   agruparPorMes = true,
 }: Props) {
+  const router = useRouter();
+
+  function abrirMovimiento(movimiento: Movimiento) {
+    router.push({
+      pathname: "/Pestanas/Movimientos/[idMovimiento]",
+      params: { idMovimiento: movimiento.id },
+    });
+  }
+
   if (!agruparPorMes) {
     return (
       <View>
-        {movimientos.map((m) => (
-          <ItemMovimiento key={m.id} movimiento={m} variante={variante} />
+        {movimientos.map((movimiento) => (
+          <ItemMovimiento
+            key={movimiento.id}
+            movimiento={movimiento}
+            variante={variante}
+            onPress={() => abrirMovimiento(movimiento)}
+          />
         ))}
       </View>
     );
   }
 
-  const grupos: { clave: number; mes: string; items: Movimiento[] }[] = [];
-  movimientos.forEach((m) => {
-    const clave = claveMes(m.fecha);
-    const grupo = grupos.find((g) => g.clave === clave);
-    if (grupo) grupo.items.push(m);
-    else grupos.push({ clave, mes: nombreMes(m.fecha), items: [m] });
+  const grupos: {
+    clave: number;
+    mes: string;
+    items: Movimiento[];
+  }[] = [];
+
+  movimientos.forEach((movimiento) => {
+    const clave = claveMes(movimiento.fecha);
+    const grupo = grupos.find((opcion) => opcion.clave === clave);
+
+    if (grupo) {
+      grupo.items.push(movimiento);
+    } else {
+      grupos.push({
+        clave,
+        mes: nombreMes(movimiento.fecha),
+        items: [movimiento],
+      });
+    }
   });
 
   return (
     <View>
-      {grupos.map((g) => (
-        <View key={g.clave}>
-          <Text style={styles.mes}>{g.mes}</Text>
-          {g.items.map((m) => (
-            <ItemMovimiento key={m.id} movimiento={m} variante={variante} />
+      {grupos.map((grupo) => (
+        <View key={grupo.clave}>
+          <Text style={styles.mes}>{grupo.mes}</Text>
+
+          {grupo.items.map((movimiento) => (
+            <ItemMovimiento
+              key={movimiento.id}
+              movimiento={movimiento}
+              variante={variante}
+              onPress={() => abrirMovimiento(movimiento)}
+            />
           ))}
         </View>
       ))}

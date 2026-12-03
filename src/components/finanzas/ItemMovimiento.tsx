@@ -72,7 +72,7 @@ export default function ItemMovimiento({
         <Ionicons
           name={
             ICONOS[movimiento.categoriaId] ??
-            "ellipse-outline"
+            "shapes-outline"
           }
           size={24}
           color={colores.textoClaro}

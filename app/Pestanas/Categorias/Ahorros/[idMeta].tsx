@@ -13,6 +13,7 @@ import EncabezadoPantalla from "@/components/disposicion/EncabezadoPantalla";
 import PantallaBase from "@/components/disposicion/PantallaBase";
 import ProgresoCircular from "@/components/finanzas/ProgresoCircular";
 import AvisoSinConexion from "@/components/ui/AvisoSinConexion";
+import EstadoVacio from "@/components/ui/EstadoVacio";
 import MensajeError from "@/components/ui/MensajeError";
 import PantallaCarga from "@/components/ui/PantallaCarga";
 import { colores } from "@/constants/colores";
@@ -313,11 +314,11 @@ export default function DetalleMeta() {
           onReintentar={() => setIntentoHistorial((actual) => actual + 1)}
         />
       ) : aportes.length === 0 ? (
-        <View style={styles.estado}>
-          <Text style={styles.mensaje}>
-            Aún no has registrado aportes a esta meta.
-          </Text>
-        </View>
+        <EstadoVacio
+  titulo="Esta meta aún no tiene aportes"
+  mensaje="Registra tu primer aporte con el botón Agregar ahorros para empezar a avanzar hacia tu meta."
+  icono="wallet-outline"
+/>
       ) : (
         grupos.map((grupo) => (
           <View key={grupo.clave} style={styles.grupo}>

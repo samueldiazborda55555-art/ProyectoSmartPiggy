@@ -1,15 +1,5 @@
-export type CategoriaId =
-  | 'ingresos'
-  | 'comida'
-  | 'transporte'
-  | 'medicina'
-  | 'alimentos'
-  | 'alquiler'
-  | 'regalos'
-  | 'ahorros'
-  | 'entretenimiento'
-  | 'personalizada'
-  | 'mas';
+// Puede ser un ID del catálogo o uno generado por Firestore.
+export type CategoriaId = string;
 
 export interface Categoria {
   id: CategoriaId;

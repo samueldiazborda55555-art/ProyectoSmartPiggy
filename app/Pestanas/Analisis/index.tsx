@@ -9,44 +9,70 @@ import GraficoIngresosGastos from "@/components/finanzas/GraficoIngresosGastos";
 import MisObjetivos from "@/components/finanzas/MisObjetivos";
 import PresupuestoMensual from "@/components/finanzas/PresupuestoMensual";
 import ResumenSaldo from "@/components/finanzas/ResumenSaldo";
+import AvisoSinConexion from "@/components/ui/AvisoSinConexion";
 import ControlSegmentado from "@/components/ui/ControlSegmentado";
+import EstadoVacio from "@/components/ui/EstadoVacio";
+import MensajeError from "@/components/ui/MensajeError";
+import PantallaCarga from "@/components/ui/PantallaCarga";
+
 import { colores } from "@/constants/colores";
-import { espaciado, radios } from "@/constants/espaciado";
+import { espaciado } from "@/constants/espaciado";
 import { tipografia } from "@/constants/tipografia";
 import { useAbrirCalendario } from "@/hooks/useAbrirCalendario";
 import { useAnalisis } from "@/hooks/useAnalisis";
 import { useMovimientos } from "@/hooks/useMovimientos";
-import { PeriodoAnalisis } from "@/utilidades/calcularAnalisis";
+import type { PeriodoAnalisis } from "@/utilidades/calcularAnalisis";
 import { formatearMoneda } from "@/utilidades/formatearMoneda";
 import { calcularResumen } from "@/utilidades/resumenFinanciero";
 
-
-const OPCIONES_PERIODO: { valor: PeriodoAnalisis; etiqueta: string }[] = [
+const OPCIONES_PERIODO: {
+  valor: PeriodoAnalisis;
+  etiqueta: string;
+}[] = [
   { valor: "diario", etiqueta: "diario" },
   { valor: "semanal", etiqueta: "semanal" },
   { valor: "mensual", etiqueta: "mensual" },
   { valor: "anual", etiqueta: "anual" },
 ];
 
+const DESCRIPCIONES: Record<PeriodoAnalisis, string> = {
+  diario: "Últimos 7 días, incluyendo hoy",
+  semanal: "Últimas 4 semanas, en bloques de 7 días",
+  mensual: "Últimos 6 meses, incluyendo el actual",
+  anual: "Últimos 5 años, incluyendo el actual",
+};
+
 type PropsTotal = {
   etiqueta: string;
   valor: string;
   colorIcono: string;
   colorValor: string;
-  girarIcono?: boolean; // gira el ícono para que la flecha apunte hacia abajo
+  girarIcono?: boolean;
 };
 
-function TotalAnalisis({ etiqueta, valor, colorIcono, colorValor, girarIcono = false }: PropsTotal) {
+function TotalAnalisis({
+  etiqueta,
+  valor,
+  colorIcono,
+  colorValor,
+  girarIcono = false,
+}: PropsTotal) {
   return (
     <View style={styles.totalColumna}>
       <Ionicons
         name="open-outline"
         size={24}
         color={colorIcono}
-        style={girarIcono ? { transform: [{ rotate: "90deg" }] } : undefined}
+        style={
+          girarIcono
+            ? { transform: [{ rotate: "90deg" }] }
+            : undefined
+        }
       />
       <Text style={styles.etiquetaTotal}>{etiqueta}</Text>
-      <Text style={[styles.valorTotal, { color: colorValor }]}>{valor}</Text>
+      <Text style={[styles.valorTotal, { color: colorValor }]}>
+        {valor}
+      </Text>
     </View>
   );
 }
@@ -54,45 +80,95 @@ function TotalAnalisis({ etiqueta, valor, colorIcono, colorValor, girarIcono = f
 export default function Analisis() {
   const abrirCalendario = useAbrirCalendario();
   const insets = useSafeAreaInsets();
-  
-  const { movimientos } = useMovimientos();
-  const [periodo, setPeriodo] = useState<PeriodoAnalisis>("diario");
 
-  // Barras y totales del periodo elegido (la función de la tarea 4)
-  const { barras, totalIngresos, totalGastos } = useAnalisis(movimientos, periodo);
+  const {
+    movimientos,
+    cargando,
+    error,
+    reintentar,
+  } = useMovimientos();
 
-  const hayMovimientos = movimientos.length > 0;
+  const [periodo, setPeriodo] =
+    useState<PeriodoAnalisis>("diario");
+
+  const { barras, totalIngresos, totalGastos } =
+    useAnalisis(movimientos, periodo);
+
   const resumen = calcularResumen(movimientos);
-  
+  const hayMovimientos = movimientos.length > 0;
+
+  const hayDatosPeriodo = barras.some(
+    (barra) => barra.ingresos > 0 || barra.gastos > 0,
+  );
+
+  if (cargando) {
+    return <PantallaCarga mensaje="Cargando tu análisis..." />;
+  }
+
+  if (error) {
+    return (
+      <PantallaBase conBarra titulo="Análisis">
+        <AvisoSinConexion />
+        <MensajeError
+          mensaje={error}
+          onReintentar={() => {
+            void reintentar();
+          }}
+        />
+      </PantallaBase>
+    );
+  }
 
   return (
     <PantallaBase
       conBarra
       encabezado={
-        <View style={[styles.zonaSuperior, { paddingTop: insets.top + espaciado.md }]}>
+        <View
+          style={[
+            styles.zonaSuperior,
+            { paddingTop: insets.top + espaciado.md },
+          ]}
+        >
           <View style={styles.cabecera}>
             <View style={styles.saludo}>
               <View style={styles.avatar}>
-                <Ionicons name="person" size={20} color={colores.secundario} />
+                <Ionicons
+                  name="person"
+                  size={20}
+                  color={colores.secundario}
+                />
               </View>
-              <Text style={styles.textoSaludo}>Hola, Bienvenido</Text>
+              <Text style={styles.textoSaludo}>
+                Hola, Bienvenido
+              </Text>
             </View>
 
             <TouchableOpacity
               onPress={() => router.push("/Notificaciones")}
               hitSlop={10}
               style={styles.campana}
+              accessibilityRole="button"
+              accessibilityLabel="Ver notificaciones"
             >
-              <Ionicons name="notifications-outline" size={20} color={colores.textoEtiqueta} />
+              <Ionicons
+                name="notifications-outline"
+                size={20}
+                color={colores.textoEtiqueta}
+              />
             </TouchableOpacity>
           </View>
 
-          <ResumenSaldo saldoTotal={resumen.saldo} gastoTotal={resumen.gastoTotal} />
+          <ResumenSaldo
+            saldoTotal={resumen.saldo}
+            gastoTotal={resumen.gastoTotal}
+          />
 
           <PresupuestoMensual movimientos={movimientos} />
         </View>
       }
     >
+      <AvisoSinConexion />
+
       <View style={styles.selector}>
         <ControlSegmentado
           opciones={OPCIONES_PERIODO}
@@ -101,55 +177,76 @@ export default function Analisis() {
         />
       </View>
 
-      <View>
-        {hayMovimientos ? (
-          <GraficoIngresosGastos titulo="Ingresos Y Gastos" datos={barras} />
-        ) : (
-          <View style={styles.tarjetaVacia}>
-            <Text style={styles.tituloVacio}>Aún no tienes movimientos</Text>
-            <Text style={styles.textoVacio}>
-              Registra un ingreso o un gasto para ver tu análisis
-            </Text>
-          </View>
-        )}
+      <View style={styles.herramientas}>
+        <Text style={styles.descripcion}>
+          {DESCRIPCIONES[periodo]}
+        </Text>
 
-        {/* Íconos verdes arriba a la derecha de la tarjeta (buscar y calendario) */}
         <View style={styles.acciones}>
-                  <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.botonAccion}
-          onPress={() =>
-            router.push("/Pestanas/Analisis/Buscar" as any)
-          }
-          accessibilityRole="button"
-          accessibilityLabel="Buscar movimientos"
-        >
-          <Ionicons
-            name="search-outline"
-            size={16}
-            color={colores.textoClaro}
-          />
-        </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            style={styles.botonAccion}
+            onPress={() =>
+              router.push("/Pestanas/Analisis/Buscar")
+            }
+            accessibilityRole="button"
+            accessibilityLabel="Buscar movimientos"
+          >
+            <Ionicons
+              name="search-outline"
+              size={16}
+              color={colores.textoClaro}
+            />
+          </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.7}
             style={styles.botonAccion}
             onPress={() => abrirCalendario()}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir calendario"
           >
-            <Ionicons name="calendar-outline" size={16} color={colores.textoClaro} />
+            <Ionicons
+              name="calendar-outline"
+              size={16}
+              color={colores.textoClaro}
+            />
           </TouchableOpacity>
         </View>
       </View>
 
+      {!hayMovimientos ? (
+        <EstadoVacio
+          titulo="Aún no tienes movimientos"
+          mensaje="Registra un ingreso o gasto para ver tu análisis."
+          icono="bar-chart-outline"
+          textoAccion="Agregar ingreso"
+          onAccion={() =>
+            router.push("/Pestanas/Categorias/Agregar-ingreso")
+          }
+        />
+      ) : !hayDatosPeriodo ? (
+        <EstadoVacio
+          titulo="No hay movimientos en este periodo"
+          mensaje="Selecciona otro rango para consultar tus registros."
+          icono="calendar-outline"
+        />
+      ) : (
+        <GraficoIngresosGastos
+          titulo="Ingresos y gastos"
+          datos={barras}
+        />
+      )}
+
       <View style={styles.totales}>
         <TotalAnalisis
-          etiqueta="Ingreso"
+          etiqueta="Ingresos del periodo"
           valor={formatearMoneda(totalIngresos)}
           colorIcono={colores.acento}
           colorValor={colores.textoPrincipal}
         />
         <TotalAnalisis
-          etiqueta="Gastos"
+          etiqueta="Gastos del periodo"
           valor={formatearMoneda(totalGastos)}
           colorIcono={colores.azul}
           colorValor={colores.azul}
@@ -163,7 +260,6 @@ export default function Analisis() {
 }
 
 const styles = StyleSheet.create({
-  // ---- Encabezado (igual que el de Inicio) ----
   zonaSuperior: {
     backgroundColor: colores.fondo,
     paddingHorizontal: espaciado.lg,
@@ -174,8 +270,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
   saludo: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: espaciado.sm + 2,
@@ -193,6 +291,7 @@ const styles = StyleSheet.create({
   textoSaludo: {
     ...tipografia.subtitulo,
     fontSize: 17,
+    flexShrink: 1,
     color: colores.textoPrincipal,
   },
   campana: {
@@ -203,38 +302,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-
-  // ---- Contenido ----
   selector: {
     marginBottom: espaciado.md,
   },
-  tarjetaVacia: {
-    backgroundColor: colores.gris,
-    borderRadius: radios.tarjeta,
-    padding: espaciado.lg,
+  herramientas: {
+    flexDirection: "row",
     alignItems: "center",
-    gap: espaciado.xs,
+    gap: 8,
+    marginBottom: 12,
   },
-  tituloVacio: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 14,
+  descripcion: {
+    flex: 1,
+    fontFamily: "Poppins_400Regular",
+    fontSize: 11,
     color: colores.textoPrincipal,
-  },
-  textoVacio: {
-    ...tipografia.pequeno,
-    color: colores.textoPrincipal,
-    textAlign: "center",
   },
   acciones: {
-    position: "absolute",
-    top: 10,
-    right: 12,
     flexDirection: "row",
     gap: 6,
   },
   botonAccion: {
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
     borderRadius: 8,
     backgroundColor: colores.acento,
     alignItems: "center",
@@ -243,6 +332,7 @@ const styles = StyleSheet.create({
   totales: {
     flexDirection: "row",
     marginTop: espaciado.lg,
+    gap: 8,
   },
   totalColumna: {
     flex: 1,
@@ -251,6 +341,7 @@ const styles = StyleSheet.create({
   etiquetaTotal: {
     ...tipografia.pequeno,
     color: colores.textoPrincipal,
+    textAlign: "center",
   },
   valorTotal: {
     fontFamily: "Poppins_700Bold",

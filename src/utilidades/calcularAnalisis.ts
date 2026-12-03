@@ -1,8 +1,11 @@
 import type { Movimiento } from "@/tipos/movimiento";
 
-export type PeriodoAnalisis = "diario" | "semanal" | "mensual" | "anual";
+export type PeriodoAnalisis =
+  | "diario"
+  | "semanal"
+  | "mensual"
+  | "anual";
 
-// Misma forma que DatoBarras del gráfico, así se le puede pasar directo
 export type BarraAnalisis = {
   etiqueta: string;
   ingresos: number;
@@ -15,65 +18,95 @@ export type ResultadoAnalisis = {
   totalGastos: number;
 };
 
-const DIAS_LU_A_DOM = ["lu", "ma", "mie", "ju", "vi", "sab", "dom"];
 const MESES_CORTOS = [
   "ene", "feb", "mar", "abr", "may", "jun",
   "jul", "ago", "sep", "oct", "nov", "dic",
 ];
+
 const MS_DIA = 24 * 60 * 60 * 1000;
 
-function inicioDelDia(f: Date) {
-  return new Date(f.getFullYear(), f.getMonth(), f.getDate());
+function diaCalendario(fecha: Date) {
+  // Usa los componentes locales sin depender de días de 24 horas.
+  const referencia = new Date(0);
+  referencia.setUTCFullYear(
+    fecha.getFullYear(),
+    fecha.getMonth(),
+    fecha.getDate(),
+  );
+  referencia.setUTCHours(0, 0, 0, 0);
+
+  return referencia.getTime() / MS_DIA;
 }
 
-// Cuántos días calendario hay desde "desde" hasta "hasta" (0 = el mismo día)
 function diasEntre(desde: Date, hasta: Date) {
-  return Math.round((inicioDelDia(hasta).getTime() - inicioDelDia(desde).getTime()) / MS_DIA);
+  return diaCalendario(hasta) - diaCalendario(desde);
 }
 
-const redondear = (n: number) => Math.round(n * 100) / 100;
+function redondear(numero: number) {
+  return Math.round(numero * 100) / 100;
+}
 
 export function calcularAnalisis(
   movimientos: Movimiento[],
   periodo: PeriodoAnalisis,
-  ahora = new Date()
+  ahora = new Date(),
 ): ResultadoAnalisis {
-  // Cada periodo define dos cosas:
-  //  - las etiquetas de sus barras
-  //  - una función que dice en qué barra cae una fecha (-1 si queda fuera)
   let etiquetas: string[];
-  let indiceDe: (f: Date) => number;
+  let indiceDe: (fecha: Date) => number;
 
   if (periodo === "diario") {
-    // Últimos 7 días, mostrados siempre de lu a dom.
-    // En 7 días seguidos cada día de la semana aparece una sola vez,
-    // así que la barra se elige por el día de la semana de la fecha.
-    etiquetas = DIAS_LU_A_DOM;
-    indiceDe = (f) => {
-      const atras = diasEntre(f, ahora);
-      return atras >= 0 && atras < 7 ? (f.getDay() + 6) % 7 : -1; // getDay(): 0 = domingo
+    // Últimos siete días, del más antiguo hasta hoy.
+    etiquetas = Array.from({ length: 7 }, (_, indice) => {
+      const fecha = new Date(ahora);
+      fecha.setDate(fecha.getDate() - (6 - indice));
+
+      return `${fecha.getDate()}/${fecha.getMonth() + 1}`;
+    });
+
+    indiceDe = (fecha) => {
+      const atras = diasEntre(fecha, ahora);
+      return atras >= 0 && atras < 7 ? 6 - atras : -1;
     };
   } else if (periodo === "semanal") {
-    // 4 bloques de 7 días: "semana 4" son los últimos 7 días
-    etiquetas = ["semana 1", "semana 2", "semana 3", "semana 4"];
-    indiceDe = (f) => {
-      const atras = diasEntre(f, ahora);
-      return atras >= 0 && atras < 28 ? 3 - Math.floor(atras / 7) : -1;
+    // Cuatro bloques de siete días.
+    etiquetas = ["sem. 1", "sem. 2", "sem. 3", "sem. 4"];
+
+    indiceDe = (fecha) => {
+      const atras = diasEntre(fecha, ahora);
+
+      return atras >= 0 && atras < 28
+        ? 3 - Math.floor(atras / 7)
+        : -1;
     };
   } else if (periodo === "mensual") {
-    // Últimos 6 meses calendario, incluyendo el actual
+    // Últimos seis meses, incluyendo el actual.
     const base = ahora.getFullYear() * 12 + ahora.getMonth();
-    etiquetas = Array.from({ length: 6 }, (_, i) => MESES_CORTOS[(base - (5 - i)) % 12]);
-    indiceDe = (f) => {
-      const atras = base - (f.getFullYear() * 12 + f.getMonth());
+
+    etiquetas = Array.from({ length: 6 }, (_, indice) => {
+      const numeroMes = base - (5 - indice);
+      const mes = ((numeroMes % 12) + 12) % 12;
+
+      return MESES_CORTOS[mes];
+    });
+
+    indiceDe = (fecha) => {
+      const atras =
+        base - (fecha.getFullYear() * 12 + fecha.getMonth());
+
       return atras >= 0 && atras < 6 ? 5 - atras : -1;
     };
   } else {
-    // Últimos 5 años, incluyendo el actual
+    // Últimos cinco años, incluyendo el actual.
     const anio = ahora.getFullYear();
-    etiquetas = Array.from({ length: 5 }, (_, i) => String(anio - (4 - i)));
-    indiceDe = (f) => {
-      const atras = anio - f.getFullYear();
+
+    etiquetas = Array.from(
+      { length: 5 },
+      (_, indice) => String(anio - (4 - indice)),
+    );
+
+    indiceDe = (fecha) => {
+      const atras = anio - fecha.getFullYear();
+
       return atras >= 0 && atras < 5 ? 4 - atras : -1;
     };
   }
@@ -84,21 +117,51 @@ export function calcularAnalisis(
     gastos: 0,
   }));
 
-  movimientos.forEach((m) => {
-    const i = indiceDe(new Date(m.fecha));
-    if (i === -1) return; // fuera del periodo
-    if (m.tipo === "ingreso") barras[i].ingresos += m.monto;
-    else barras[i].gastos += m.monto;
-  });
+  for (const movimiento of movimientos) {
+    const fecha = new Date(movimiento.fecha);
 
-  barras.forEach((b) => {
-    b.ingresos = redondear(b.ingresos);
-    b.gastos = redondear(b.gastos);
-  });
+    if (
+      !Number.isFinite(fecha.getTime()) ||
+      !Number.isFinite(movimiento.monto) ||
+      movimiento.monto <= 0 ||
+      (movimiento.tipo !== "ingreso" &&
+        movimiento.tipo !== "gasto")
+    ) {
+      continue;
+    }
+
+    // No incluye registros de días posteriores a hoy.
+    if (diasEntre(fecha, ahora) < 0) continue;
+
+    const indice = indiceDe(fecha);
+
+    if (
+      !Number.isInteger(indice) ||
+      indice < 0 ||
+      indice >= barras.length
+    ) {
+      continue;
+    }
+
+    if (movimiento.tipo === "ingreso") {
+      barras[indice].ingresos += movimiento.monto;
+    } else {
+      barras[indice].gastos += movimiento.monto;
+    }
+  }
+
+  for (const barra of barras) {
+    barra.ingresos = redondear(barra.ingresos);
+    barra.gastos = redondear(barra.gastos);
+  }
 
   return {
     barras,
-    totalIngresos: redondear(barras.reduce((t, b) => t + b.ingresos, 0)),
-    totalGastos: redondear(barras.reduce((t, b) => t + b.gastos, 0)),
+    totalIngresos: redondear(
+      barras.reduce((total, barra) => total + barra.ingresos, 0),
+    ),
+    totalGastos: redondear(
+      barras.reduce((total, barra) => total + barra.gastos, 0),
+    ),
   };
 }

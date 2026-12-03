@@ -2,11 +2,13 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDocs,
   onSnapshot,
   orderBy,
   query,
+  updateDoc,
   type FirestoreError,
   type QuerySnapshot,
   type Unsubscribe,
@@ -16,6 +18,7 @@ import { CATEGORIAS } from "../constants/categorias";
 import type { CategoriaId } from "../tipos/categoria";
 import type { Movimiento } from "../tipos/movimiento";
 import { auth, db } from "./firebase";
+import { obtenerCategoriasPropias } from "./servicioCategorias";
 
 type DatosMovimiento = Omit<Movimiento, "id">;
 
@@ -32,7 +35,7 @@ function coleccionMovimientos(idUsuario: string) {
     auth.currentUser?.uid !== idUsuario
   ) {
     throw new Error(
-      "El usuario autenticado solo puede acceder a sus movimientos."
+      "El usuario autenticado solo puede acceder a sus movimientos.",
     );
   }
 
@@ -40,19 +43,19 @@ function coleccionMovimientos(idUsuario: string) {
     db,
     "usuarios",
     idUsuario,
-    "movimientos"
+    "movimientos",
   );
 }
 
 function consultaMovimientos(idUsuario: string) {
   return query(
     coleccionMovimientos(idUsuario),
-    orderBy("fecha", "desc")
+    orderBy("fecha", "desc"),
   );
 }
 
 function convertirMovimientos(
-  resultado: QuerySnapshot
+  resultado: QuerySnapshot,
 ): Movimiento[] {
   return resultado.docs.map((documento) => ({
     ...(documento.data() as DatosMovimiento),
@@ -60,13 +63,32 @@ function convertirMovimientos(
   }));
 }
 
-export async function crearMovimiento(
+function verificarIdMovimiento(idMovimiento: string) {
+  if (
+    typeof idMovimiento !== "string" ||
+    !idMovimiento.trim() ||
+    idMovimiento.includes("/") ||
+    idMovimiento === "." ||
+    idMovimiento === ".." ||
+    /^__.*__$/.test(idMovimiento)
+  ) {
+    throw new Error(
+      "El identificador del movimiento no es válido.",
+    );
+  }
+}
+
+// Comparte las validaciones entre creación y edición.
+async function prepararMovimiento(
   idUsuario: string,
-  datos: DatosMovimiento
-): Promise<Movimiento> {
+  datos: DatosMovimiento,
+): Promise<DatosMovimiento> {
+  // Comprueba la sesión antes de validar o consultar datos.
+  coleccionMovimientos(idUsuario);
+
   if (!datos) {
     throw new Error(
-      "Los datos del movimiento son obligatorios."
+      "Los datos del movimiento son obligatorios.",
     );
   }
 
@@ -82,26 +104,43 @@ export async function crearMovimiento(
 
   if (!Number.isFinite(monto) || monto <= 0) {
     throw new Error(
-      "El monto debe ser un número finito mayor que cero."
+      "El monto debe ser un número finito mayor que cero.",
     );
   }
 
   if (typeof nombre !== "string" || !nombre.trim()) {
     throw new Error(
-      "El nombre del movimiento es obligatorio."
+      "El nombre del movimiento es obligatorio.",
     );
   }
 
   if (tipo !== "ingreso" && tipo !== "gasto") {
     throw new Error(
-      "El tipo de movimiento debe ser ingreso o gasto."
+      "El tipo de movimiento debe ser ingreso o gasto.",
     );
   }
 
+  if (
+    typeof categoriaId !== "string" ||
+    !categoriaId.trim() ||
+    categoriaId.includes("/")
+  ) {
+    throw new Error("Selecciona una categoría válida.");
+  }
+
   if (!categoriasValidas.has(categoriaId)) {
-    throw new Error(
-      "La categoría del movimiento no es válida."
+    const categoriasPropias =
+      await obtenerCategoriasPropias(idUsuario);
+
+    const perteneceAlUsuario = categoriasPropias.some(
+      (categoria) => categoria.id === categoriaId,
     );
+
+    if (!perteneceAlUsuario) {
+      throw new Error(
+        "La categoría seleccionada no pertenece a tu cuenta.",
+      );
+    }
   }
 
   if (
@@ -126,14 +165,12 @@ export async function crearMovimiento(
     !formatoISO.test(fecha)
   ) {
     throw new Error(
-      "La fecha del movimiento debe usar ISO 8601 con zona horaria explícita."
+      "La fecha del movimiento debe usar ISO 8601 con zona horaria explícita.",
     );
   }
 
   const dia = fecha.slice(0, 10);
-  const fechaCalendario = new Date(
-    `${dia}T00:00:00Z`
-  );
+  const fechaCalendario = new Date(`${dia}T00:00:00Z`);
   const fechaMovimiento = new Date(fecha);
   const anioUTC = fechaMovimiento.getUTCFullYear();
 
@@ -145,11 +182,11 @@ export async function crearMovimiento(
     anioUTC > 9999
   ) {
     throw new Error(
-      "La fecha del movimiento no es válida."
+      "La fecha del movimiento no es válida.",
     );
   }
 
-  const movimiento: DatosMovimiento = {
+  return {
     nombre: nombre.trim(),
     monto,
     fecha: fechaMovimiento.toISOString(),
@@ -162,10 +199,20 @@ export async function crearMovimiento(
       ? {}
       : { mensaje: mensaje.trim() }),
   };
+}
+
+export async function crearMovimiento(
+  idUsuario: string,
+  datos: DatosMovimiento,
+): Promise<Movimiento> {
+  const movimiento = await prepararMovimiento(
+    idUsuario,
+    datos,
+  );
 
   const referencia = await addDoc(
     coleccionMovimientos(idUsuario),
-    movimiento
+    movimiento,
   );
 
   return {
@@ -174,11 +221,41 @@ export async function crearMovimiento(
   };
 }
 
+export async function actualizarMovimiento(
+  idUsuario: string,
+  idMovimiento: string,
+  datos: DatosMovimiento,
+): Promise<void> {
+  verificarIdMovimiento(idMovimiento);
+
+  const movimiento = await prepararMovimiento(
+    idUsuario,
+    datos,
+  );
+
+  // Actualiza el documento existente.
+  // El tipo original (ingreso/gasto) se conserva.
+  await updateDoc(
+    doc(
+      coleccionMovimientos(idUsuario),
+      idMovimiento,
+    ),
+    {
+      nombre: movimiento.nombre,
+      monto: movimiento.monto,
+      fecha: movimiento.fecha,
+      categoriaId: movimiento.categoriaId,
+      mensaje: movimiento.mensaje ?? deleteField(),
+      etiqueta: movimiento.etiqueta ?? deleteField(),
+    },
+  );
+}
+
 export async function obtenerMovimientos(
-  idUsuario: string
+  idUsuario: string,
 ): Promise<Movimiento[]> {
   const resultado = await getDocs(
-    consultaMovimientos(idUsuario)
+    consultaMovimientos(idUsuario),
   );
 
   return convertirMovimientos(resultado);
@@ -187,35 +264,27 @@ export async function obtenerMovimientos(
 export function escucharMovimientos(
   idUsuario: string,
   alCambiar: (movimientos: Movimiento[]) => void,
-  alFallar: (error: FirestoreError) => void
+  alFallar: (error: FirestoreError) => void,
 ): Unsubscribe {
   return onSnapshot(
     consultaMovimientos(idUsuario),
     (resultado) => {
       alCambiar(convertirMovimientos(resultado));
     },
-    alFallar
+    alFallar,
   );
 }
 
 export async function eliminarMovimiento(
   idUsuario: string,
-  idMovimiento: string
+  idMovimiento: string,
 ): Promise<void> {
-  if (
-    typeof idMovimiento !== "string" ||
-    !idMovimiento.trim() ||
-    idMovimiento.includes("/")
-  ) {
-    throw new Error(
-      "El identificador del movimiento no es válido."
-    );
-  }
+  verificarIdMovimiento(idMovimiento);
 
   await deleteDoc(
     doc(
       coleccionMovimientos(idUsuario),
-      idMovimiento
-    )
+      idMovimiento,
+    ),
   );
 }

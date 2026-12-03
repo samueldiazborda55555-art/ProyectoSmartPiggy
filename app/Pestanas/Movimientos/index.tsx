@@ -1,11 +1,21 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 import EncabezadoPantalla from "@/components/disposicion/EncabezadoPantalla";
 import PantallaBase from "@/components/disposicion/PantallaBase";
 import ListaMovimientos from "@/components/finanzas/ListaMovimientos";
+import AvisoSinConexion from "@/components/ui/AvisoSinConexion";
+import EstadoVacio from "@/components/ui/EstadoVacio";
+import MensajeError from "@/components/ui/MensajeError";
+import PantallaCarga from "@/components/ui/PantallaCarga";
+
 import { colores } from "@/constants/colores";
 import { espaciado, radios } from "@/constants/espaciado";
 import { tipografia } from "@/constants/tipografia";
@@ -19,11 +29,11 @@ type NombreIcono = React.ComponentProps<typeof Ionicons>["name"];
 type PropsTarjetaTotal = {
   icono: NombreIcono;
   colorIcono: string;
-  girarIcono?: boolean; // gira el ícono 90° para que la flecha apunte hacia abajo
+  girarIcono?: boolean;
   etiqueta: string;
   valor: string;
   colorValor: string;
-  activa: boolean; // true = filtro puesto: la tarjeta se pinta de azul
+  activa: boolean;
   onPress: () => void;
 };
 
@@ -43,18 +53,41 @@ function TarjetaTotal({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: activa }}
-      style={[styles.tarjetaTotal, activa && styles.tarjetaActiva]}
+      style={[
+        styles.tarjetaTotal,
+        activa && styles.tarjetaActiva,
+      ]}
     >
       <Ionicons
         name={icono}
         size={24}
         color={activa ? colores.textoClaro : colorIcono}
-        style={girarIcono ? { transform: [{ rotate: "90deg" }] } : undefined}
+        style={
+          girarIcono
+            ? { transform: [{ rotate: "90deg" }] }
+            : undefined
+        }
       />
-      <Text style={[styles.etiquetaTarjeta, activa && { color: colores.textoClaro }]}>
+
+      <Text
+        style={[
+          styles.etiquetaTarjeta,
+          activa && styles.textoActivo,
+        ]}
+      >
         {etiqueta}
       </Text>
-      <Text style={[styles.valorTarjeta, { color: activa ? colores.textoClaro : colorValor }]}>
+
+      <Text
+        style={[
+          styles.valorTarjeta,
+          {
+            color: activa
+              ? colores.textoClaro
+              : colorValor,
+          },
+        ]}
+      >
         {valor}
       </Text>
     </TouchableOpacity>
@@ -62,24 +95,61 @@ function TarjetaTotal({
 }
 
 export default function Movimientos() {
-  const { movimientos } = useMovimientos();
+  const {
+    movimientos,
+    cargando,
+    error,
+    reintentar,
+  } = useMovimientos();
+
+  const [filtro, setFiltro] =
+    useState<TipoMovimiento | null>(null);
+
   const resumen = calcularResumen(movimientos);
 
-  // null = todos | "ingreso" = solo ingresos | "gasto" = solo gastos
-  const [filtro, setFiltro] = useState<TipoMovimiento | null>(null);
+  function alternarFiltro(tipo: TipoMovimiento) {
+    setFiltro((actual) =>
+      actual === tipo ? null : tipo,
+    );
+  }
 
-  // Si tocas la tarjeta que ya está activa, se quita el filtro
-  const alternarFiltro = (tipo: TipoMovimiento) => {
-    setFiltro((actual) => (actual === tipo ? null : tipo));
-  };
-
-  // ListaMovimientos agrupa por mes en el orden en que llegan,
-  // así que los pasamos del más reciente al más antiguo.
   const ordenados = [...movimientos].sort(
-    (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
+    (a, b) =>
+      new Date(b.fecha).getTime() -
+      new Date(a.fecha).getTime(),
   );
 
-  const visibles = filtro ? ordenados.filter((m) => m.tipo === filtro) : ordenados;
+  const visibles = filtro
+    ? ordenados.filter(
+        (movimiento) => movimiento.tipo === filtro,
+      )
+    : ordenados;
+
+  if (cargando) {
+    return (
+      <PantallaCarga mensaje="Cargando tus movimientos..." />
+    );
+  }
+
+  if (error) {
+    return (
+      <PantallaBase
+        conBarra
+        encabezado={
+          <EncabezadoPantalla titulo="Movimientos" />
+        }
+      >
+        <AvisoSinConexion />
+
+        <MensajeError
+          mensaje={error}
+          onReintentar={() => {
+            void reintentar();
+          }}
+        />
+      </PantallaBase>
+    );
+  }
 
   return (
     <PantallaBase
@@ -90,8 +160,13 @@ export default function Movimientos() {
 
           <View style={styles.zonaResumen}>
             <View style={styles.tarjetaSaldo}>
-              <Text style={styles.etiquetaTarjeta}>Saldo Total</Text>
-              <Text style={styles.valorSaldo}>{formatearMoneda(resumen.saldo)}</Text>
+              <Text style={styles.etiquetaTarjeta}>
+                Saldo Total
+              </Text>
+
+              <Text style={styles.valorSaldo}>
+                {formatearMoneda(resumen.saldo)}
+              </Text>
             </View>
 
             <View style={styles.filaTotales}>
@@ -99,45 +174,84 @@ export default function Movimientos() {
                 icono="open-outline"
                 colorIcono={colores.acento}
                 etiqueta="Ingreso"
-                valor={formatearMoneda(resumen.ingresoTotal)}
+                valor={formatearMoneda(
+                  resumen.ingresoTotal,
+                )}
                 colorValor={colores.textoPrincipal}
                 activa={filtro === "ingreso"}
-                onPress={() => alternarFiltro("ingreso")}
+                onPress={() =>
+                  alternarFiltro("ingreso")
+                }
               />
+
               <TarjetaTotal
                 icono="open-outline"
                 colorIcono={colores.azul}
                 girarIcono
                 etiqueta="Gastos"
-                valor={formatearMoneda(resumen.gastoTotal)}
+                valor={formatearMoneda(
+                  resumen.gastoTotal,
+                )}
                 colorValor={colores.azul}
                 activa={filtro === "gasto"}
-                onPress={() => alternarFiltro("gasto")}
+                onPress={() =>
+                  alternarFiltro("gasto")
+                }
               />
             </View>
           </View>
         </View>
       }
     >
+      <AvisoSinConexion />
+
       {ordenados.length === 0 ? (
-        <Text style={styles.vacio}>Aún no tienes movimientos</Text>
+        <EstadoVacio
+          titulo="Aún no tienes movimientos"
+          mensaje="Registra tu primer ingreso para empezar a organizar tu dinero."
+          icono="wallet-outline"
+          textoAccion="Agregar ingreso"
+          onAccion={() =>
+            router.push(
+              "/Pestanas/Categorias/Agregar-ingreso",
+            )
+          }
+        />
+      ) : visibles.length === 0 ? (
+        <EstadoVacio
+          titulo={
+            filtro === "ingreso"
+              ? "No tienes ingresos registrados"
+              : "No tienes gastos registrados"
+          }
+          mensaje="Puedes quitar el filtro para consultar todos tus movimientos."
+          icono="filter-outline"
+          textoAccion="Ver todos"
+          onAccion={() => setFiltro(null)}
+        />
       ) : (
         <View>
-          {visibles.length === 0 ? (
-            <Text style={styles.vacio}>
-              {filtro === "ingreso" ? "No tienes ingresos registrados" : "No tienes gastos registrados"}
-            </Text>
-          ) : (
-            <ListaMovimientos movimientos={visibles} variante="azul" />
-          )}
+          <ListaMovimientos
+            movimientos={visibles}
+            variante="azul"
+          />
 
-          {/* Botón del calendario: queda a la derecha del primer mes */}
           <TouchableOpacity
             activeOpacity={0.7}
             style={styles.botonCalendario}
-            onPress={() => router.push("/Pestanas/Movimientos/Calendario" as any)}
+            onPress={() =>
+              router.push(
+                "/Pestanas/Movimientos/Calendario",
+              )
+            }
+            accessibilityRole="button"
+            accessibilityLabel="Abrir calendario de movimientos"
           >
-            <Ionicons name="calendar-outline" size={16} color={colores.textoClaro} />
+            <Ionicons
+              name="calendar-outline"
+              size={16}
+              color={colores.textoClaro}
+            />
           </TouchableOpacity>
         </View>
       )}
@@ -176,6 +290,9 @@ const styles = StyleSheet.create({
     ...tipografia.pequeno,
     color: colores.textoPrincipal,
   },
+  textoActivo: {
+    color: colores.textoClaro,
+  },
   valorSaldo: {
     fontFamily: "Poppins_700Bold",
     fontSize: 22,
@@ -197,11 +314,5 @@ const styles = StyleSheet.create({
     backgroundColor: colores.acento,
     alignItems: "center",
     justifyContent: "center",
-  },
-  vacio: {
-    ...tipografia.texto,
-    color: colores.textoSecundario,
-    textAlign: "center",
-    marginTop: espaciado.lg,
   },
 });

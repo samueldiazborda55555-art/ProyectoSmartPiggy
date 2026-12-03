@@ -61,7 +61,7 @@ export default function FichaCategoria({
             ]}
           >
             <MaterialCommunityIcons
-              name={ICONOS[categoria.id]}
+              name={ICONOS[categoria.id] ?? ICONOS.personalizada}
               size={36}
               color={colores.textoClaro}
             />

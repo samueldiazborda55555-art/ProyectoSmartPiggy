@@ -1,6 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import EncabezadoPantalla from "@/components/disposicion/EncabezadoPantalla";
@@ -9,8 +15,10 @@ import PresupuestoMensual from "@/components/finanzas/PresupuestoMensual";
 import ResumenSaldo from "@/components/finanzas/ResumenSaldo";
 import TarjetaMeta from "@/components/finanzas/TarjetaMeta";
 import AvisoSinConexion from "@/components/ui/AvisoSinConexion";
+import EstadoVacio from "@/components/ui/EstadoVacio";
 import MensajeError from "@/components/ui/MensajeError";
 import PantallaCarga from "@/components/ui/PantallaCarga";
+
 import { colores } from "@/constants/colores";
 import { medidas } from "@/constants/espaciado";
 import { useMetas } from "@/hooks/useMetas";
@@ -21,7 +29,13 @@ export default function PantallaAhorros() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const { uid, metas, cargando, error, reintentar } = useMetas();
+  const {
+    uid,
+    metas,
+    cargando,
+    error,
+    reintentar,
+  } = useMetas();
 
   const {
     movimientos,
@@ -32,7 +46,9 @@ export default function PantallaAhorros() {
 
   const resumen = calcularResumen(movimientos);
 
-  const metasActivas = metas.filter((meta) => meta.estado === "activa");
+  const metasActivas = metas.filter(
+    (meta) => meta.estado === "activa",
+  );
 
   function volver() {
     if (router.canGoBack()) {
@@ -43,11 +59,13 @@ export default function PantallaAhorros() {
   }
 
   function abrirCrearMeta() {
-    router.push("/Pestanas/Categorias/Ahorros/Crear-meta" as any);
+    router.push("/Pestanas/Categorias/Ahorros/Crear-meta");
   }
 
   if (cargando || cargandoMovimientos) {
-    return <PantallaCarga mensaje="Cargando tus ahorros..." />;
+    return (
+      <PantallaCarga mensaje="Cargando tus ahorros..." />
+    );
   }
 
   const errorActual = error || errorMovimientos;
@@ -56,7 +74,9 @@ export default function PantallaAhorros() {
     return (
       <PantallaBase
         conBarra
-        encabezado={<EncabezadoPantalla titulo="Ahorros" />}
+        encabezado={
+          <EncabezadoPantalla titulo="Ahorros" />
+        }
       >
         <AvisoSinConexion />
 
@@ -74,7 +94,12 @@ export default function PantallaAhorros() {
   return (
     <View style={styles.fondo}>
       <View style={styles.pantalla}>
-        <View style={[styles.encabezado, { paddingTop: insets.top + 16 }]}>
+        <View
+          style={[
+            styles.encabezado,
+            { paddingTop: insets.top + 16 },
+          ]}
+        >
           <View style={styles.barraTitulo}>
             <Pressable
               style={styles.lado}
@@ -122,7 +147,8 @@ export default function PantallaAhorros() {
           contentContainerStyle={[
             styles.contenido,
             {
-              paddingBottom: medidas.alturaBarra + insets.bottom + 24,
+              paddingBottom:
+                medidas.alturaBarra + insets.bottom + 24,
             },
           ]}
           showsVerticalScrollIndicator={false}
@@ -130,46 +156,19 @@ export default function PantallaAhorros() {
           <AvisoSinConexion />
 
           {!uid ? (
-            <View style={styles.estadoVacio}>
-              <Text style={styles.tituloVacio}>Inicia sesión</Text>
-
-              <Text style={styles.textoVacio}>
-                Necesitas una sesión para consultar tus metas.
-              </Text>
-            </View>
+            <EstadoVacio
+              titulo="Inicia sesión"
+              mensaje="Necesitas una sesión para consultar tus metas."
+              icono="person-outline"
+            />
           ) : metasActivas.length === 0 ? (
-            <View style={styles.estadoVacio}>
-              <View style={styles.iconoVacio}>
-                <Ionicons
-                  name="wallet-outline"
-                  size={32}
-                  color={colores.acento}
-                />
-              </View>
-
-              <Text style={styles.tituloVacio}>
-                Aún no tienes metas de ahorro
-              </Text>
-
-              <Text style={styles.textoVacio}>
-                Crea tu primera meta y empieza a ahorrar para lo que quieres.
-              </Text>
-
-              <Pressable
-                style={styles.botonCrear}
-                onPress={abrirCrearMeta}
-                accessibilityRole="button"
-                accessibilityLabel="Crear mi primera meta"
-              >
-                <Ionicons
-                  name="add-circle-outline"
-                  size={20}
-                  color={colores.textoClaro}
-                />
-
-                <Text style={styles.textoBoton}>Crear meta</Text>
-              </Pressable>
-            </View>
+            <EstadoVacio
+              titulo="Aún no tienes metas de ahorro"
+              mensaje="Crea tu primera meta y empieza a ahorrar para lo que quieres."
+              icono="wallet-outline"
+              textoAccion="Crear meta"
+              onAccion={abrirCrearMeta}
+            />
           ) : (
             <>
               <Pressable
@@ -184,18 +183,24 @@ export default function PantallaAhorros() {
                   color={colores.textoClaro}
                 />
 
-                <Text style={styles.textoBoton}>Crear meta</Text>
+                <Text style={styles.textoBoton}>
+                  Crear meta
+                </Text>
               </Pressable>
 
               <View style={styles.cuadricula}>
                 {metasActivas.map((meta, indice) => (
-                  <View key={meta.id} style={styles.celda}>
+                  <View
+                    key={meta.id}
+                    style={styles.celda}
+                  >
                     <TarjetaMeta
                       meta={meta}
                       seleccionada={indice === 0}
                       alPresionar={() =>
                         router.push({
-                          pathname: "/Pestanas/Categorias/Ahorros/[idMeta]",
+                          pathname:
+                            "/Pestanas/Categorias/Ahorros/[idMeta]",
                           params: {
                             idMeta: meta.id,
                           },
@@ -209,12 +214,16 @@ export default function PantallaAhorros() {
               <Pressable
                 style={styles.botonAgregar}
                 onPress={() =>
-                  router.push("/Pestanas/Categorias/Ahorros/Agregar-ahorro")
+                  router.push(
+                    "/Pestanas/Categorias/Ahorros/Agregar-ahorro",
+                  )
                 }
                 accessibilityRole="button"
                 accessibilityLabel="Agregar ahorros"
               >
-                <Text style={styles.textoBoton}>Agregar ahorros</Text>
+                <Text style={styles.textoBoton}>
+                  Agregar ahorros
+                </Text>
               </Pressable>
             </>
           )}
@@ -319,32 +328,5 @@ const styles = StyleSheet.create({
     color: colores.textoClaro,
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13,
-  },
-  estadoVacio: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 40,
-    gap: 16,
-  },
-  iconoVacio: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: colores.fondoClaro,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tituloVacio: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 15,
-    color: colores.textoPrincipal,
-    textAlign: "center",
-  },
-  textoVacio: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 13,
-    lineHeight: 20,
-    color: colores.textoEtiqueta,
-    textAlign: "center",
   },
 });

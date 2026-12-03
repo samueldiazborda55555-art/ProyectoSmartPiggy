@@ -1,150 +1,366 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ICONOS } from '../../../src/components/finanzas/FichaCategoria';
-import { CATEGORIAS } from '../../../src/constants/categorias';
-import { colores } from '../../../src/constants/colores';
-import { useAbrirCalendario } from '../../../src/hooks/useAbrirCalendario';
+import { ICONOS } from '@/components/finanzas/FichaCategoria';
+import PresupuestoMensual from '@/components/finanzas/PresupuestoMensual';
+import ResumenSaldo from '@/components/finanzas/ResumenSaldo';
+import MensajeError from '@/components/ui/MensajeError';
+import { colores } from '@/constants/colores';
+import { medidas } from '@/constants/espaciado';
+import { useAbrirCalendario } from '@/hooks/useAbrirCalendario';
+import { useCategorias } from '@/hooks/useCategorias';
 import { useMovimientos } from '@/hooks/useMovimientos';
-import { Movimiento } from '../../../src/tipos/movimiento';
+import type { Movimiento } from '@/tipos/movimiento';
+import { calcularResumen } from '@/utilidades/resumenFinanciero';
 
 const MESES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
 ];
 
-function formatearFecha(fecha: string) {
-  const d = new Date(fecha);
-  const hora = String(d.getHours()).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  return `${hora}:${min} - ${MESES[d.getMonth()]} ${d.getDate()}`;
+const MONEDA = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function formatearFecha(valor: string) {
+  const fecha = new Date(valor);
+
+  if (!Number.isFinite(fecha.getTime())) {
+    return 'Fecha no disponible';
+  }
+
+  const hora = String(fecha.getHours()).padStart(2, '0');
+  const minutos = String(fecha.getMinutes()).padStart(2, '0');
+
+  return `${hora}:${minutos} - ${
+    MESES[fecha.getMonth()]
+  } ${fecha.getDate()}`;
 }
 
-function formatearMonto(monto: number) {
-  return `-$${monto.toFixed(2).replace('.', ',')}`;
-}
-
-// Ordena del más reciente al más antiguo y agrupa por mes
 function agruparPorMes(lista: Movimiento[]) {
-  const ordenados = [...lista].sort(
-    (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
-  );
-  const grupos: Record<string, Movimiento[]> = {};
-  ordenados.forEach((m) => {
-    const mes = MESES[new Date(m.fecha).getMonth()];
-    if (!grupos[mes]) grupos[mes] = [];
-    grupos[mes].push(m);
-  });
-  return Object.entries(grupos);
+  const ordenados = [...lista]
+    .filter((movimiento) =>
+      Number.isFinite(new Date(movimiento.fecha).getTime()),
+    )
+    .sort(
+      (a, b) =>
+        new Date(b.fecha).getTime() -
+        new Date(a.fecha).getTime(),
+    );
+
+  const grupos = new Map<
+    string,
+    {
+      clave: string;
+      titulo: string;
+      anio: number;
+      mes: number;
+      movimientos: Movimiento[];
+    }
+  >();
+
+  for (const movimiento of ordenados) {
+    const fecha = new Date(movimiento.fecha);
+    const anio = fecha.getFullYear();
+    const mes = fecha.getMonth();
+    const clave = `${anio}-${mes}`;
+
+    let grupo = grupos.get(clave);
+
+    if (!grupo) {
+      grupo = {
+        clave,
+        titulo: `${MESES[mes]} ${anio}`,
+        anio,
+        mes,
+        movimientos: [],
+      };
+
+      grupos.set(clave, grupo);
+    }
+
+    grupo.movimientos.push(movimiento);
+  }
+
+  return Array.from(grupos.values());
 }
 
 export default function DetalleCategoria() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const abrirCalendario = useAbrirCalendario();
-  const { IdCategoria } = useLocalSearchParams<{ IdCategoria: string }>();
-  const categoria = CATEGORIAS.find((c) => c.id === IdCategoria && c.id !== 'mas');
-  const { movimientos: todos, cargando } = useMovimientos();
-  const movimientos = todos.filter((m) => m.tipo === 'gasto' && m.categoriaId === categoria?.id);
-  const gastoTotal = movimientos.reduce((total, movimiento) => total + movimiento.monto, 0);
+
+  const { IdCategoria } = useLocalSearchParams<{
+    IdCategoria?: string | string[];
+  }>();
+
+  const idCategoria = Array.isArray(IdCategoria)
+    ? IdCategoria[0]
+    : IdCategoria;
+
+  const {
+    uid,
+    categorias,
+    cargando: cargandoCategorias,
+    error: errorCategorias,
+    reintentar: reintentarCategorias,
+  } = useCategorias();
+
+  const {
+    movimientos: todos,
+    cargando: cargandoMovimientos,
+    error: errorMovimientos,
+    reintentar: reintentarMovimientos,
+  } = useMovimientos();
+
+  const categoria = categorias.find(
+    (opcion) =>
+      opcion.id === idCategoria &&
+      opcion.id !== 'mas' &&
+      opcion.id !== 'ahorros',
+  );
+
+  const movimientos = todos.filter(
+    (movimiento) =>
+      movimiento.tipo === 'gasto' &&
+      movimiento.categoriaId === categoria?.id,
+  );
+
+  const resumen = calcularResumen(todos);
   const grupos = agruparPorMes(movimientos);
+
+  const cargando = cargandoCategorias || cargandoMovimientos;
+  const hayError = !!errorCategorias || !!errorMovimientos;
+
+  const puedeAgregar =
+    !!uid &&
+    !!categoria &&
+    !cargando &&
+    !hayError;
+
+  function volver() {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace('/Pestanas/Categorias');
+  }
+
+  function agregarGasto() {
+    if (!puedeAgregar || !categoria) return;
+
+    router.push({
+      pathname: '/Pestanas/Categorias/Agregar-gasto',
+      params: {
+        idCategoria: categoria.id,
+      },
+    });
+  }
 
   return (
     <View style={styles.fondo}>
       <View style={styles.pantalla}>
-        {/* TEMPORAL: reemplazar por ResumenSaldo y BarraProgresoPresupuesto */}
-        <View style={styles.encabezado}>
+        <View
+          style={[
+            styles.encabezado,
+            { paddingTop: insets.top + 16 },
+          ]}
+        >
           <View style={styles.barraTitulo}>
-            <Pressable style={styles.lado} onPress={() => router.back()}>
-              <Ionicons name="arrow-back" size={22} color={colores.textoPrincipal} />
+            <Pressable
+              style={styles.lado}
+              onPress={volver}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Volver"
+            >
+              <Ionicons
+                name="arrow-back"
+                size={22}
+                color={colores.textoPrincipal}
+              />
             </Pressable>
-            <Text style={styles.titulo}>{categoria?.nombre ?? 'Categoría'}</Text>
-            <View style={[styles.lado, { alignItems: 'flex-end' }]}>
+
+            <Text style={styles.titulo}>
+              {categoria?.nombre ?? 'Categoría'}
+            </Text>
+
+            <Pressable
+              style={styles.ladoDerecho}
+              onPress={() => router.push('/Notificaciones')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Ver notificaciones"
+            >
               <View style={styles.campana}>
-                <Ionicons name="notifications-outline" size={16} color={colores.acento} />
+                <Ionicons
+                  name="notifications-outline"
+                  size={18}
+                  color={colores.textoEtiqueta}
+                />
               </View>
-            </View>
+            </Pressable>
           </View>
 
-          <View style={styles.resumen}>
-            <View>
-              <Text style={styles.etiqueta}>Saldo Total</Text>
-              <Text style={styles.saldo}>$7,783.00</Text>
-            </View>
-            <View style={styles.divisor} />
-            <View>
-              <Text style={styles.etiqueta}>Gasto Total</Text>
-              <Text style={[styles.saldo, { color: colores.acento }]}>{formatearMonto(gastoTotal)}</Text>
-            </View>
-          </View>
+          <ResumenSaldo
+            saldoTotal={resumen.saldo}
+            gastoTotal={resumen.gastoTotal}
+          />
 
-          <View style={styles.barra}>
-            <View style={styles.barraRelleno}>
-              <Text style={styles.barraTexto}>30%</Text>
-            </View>
-            <Text style={styles.barraMonto}>$20,000.00</Text>
-          </View>
-          <Text style={styles.mensaje}>El 30% De Tus Gastos, Se Ven Bien.</Text>
+          <PresupuestoMensual movimientos={todos} />
         </View>
 
-        <ScrollView style={styles.hoja} contentContainerStyle={styles.contenido}>
-          {!cargando && grupos.length === 0 && (
-            <Text style={styles.vacio}>No hay movimientos en esta categoría.</Text>
-          )}
+        <ScrollView
+          style={styles.hoja}
+          contentContainerStyle={[
+            styles.contenido,
+            {
+              paddingBottom:
+                medidas.alturaBarra + insets.bottom + 24,
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          {cargando ? (
+            <Text style={styles.vacio}>
+              Cargando categoría y movimientos...
+            </Text>
+          ) : !uid ? (
+            <Text style={styles.vacio}>
+              Inicia sesión para consultar tus categorías.
+            </Text>
+          ) : hayError ? (
+            <View style={styles.grupo}>
+              {!!errorCategorias && (
+                <MensajeError
+                  mensaje={errorCategorias}
+                  onReintentar={reintentarCategorias}
+                />
+              )}
 
-          {grupos.map(([mes, lista]) => (
-            <View key={mes} style={styles.grupo}>
-              <View style={styles.mesFila}>
-                <Text style={styles.mes}>{mes}</Text>
-                <Pressable
-                  style={styles.calendario}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Abrir calendario de ${mes}`}
-                  hitSlop={8}
-                  onPress={() => {
-                    // Abre el calendario en el mes de esta lista
-                    const f = new Date(lista[0].fecha);
-                    abrirCalendario(f.getFullYear(), f.getMonth());
-                  }}
+              {!!errorMovimientos && (
+                <MensajeError
+                  mensaje={errorMovimientos}
+                  onReintentar={reintentarMovimientos}
+                />
+              )}
+            </View>
+          ) : !categoria ? (
+            <Text style={styles.vacio}>
+              Esta categoría no está disponible.
+            </Text>
+          ) : (
+            <>
+              {grupos.length === 0 && (
+                <Text style={styles.vacio}>
+                  No hay movimientos en esta categoría.
+                </Text>
+              )}
+
+              {grupos.map((grupo) => (
+                <View
+                  key={grupo.clave}
+                  style={styles.grupo}
                 >
-                  <Ionicons name="calendar-outline" size={14} color={colores.textoClaro} />
-                </Pressable>
-              </View>
-              {lista.map((m, i) => (
-                <View key={m.id} style={styles.fila}>
-                  <View
-                    style={[
-                      styles.iconoCaja,
-                      { backgroundColor: i % 2 === 0 ? colores.azulClaro : colores.azul },
-                    ]}
-                  >
-                    <MaterialCommunityIcons
-                      name={ICONOS[m.categoriaId]}
-                      size={22}
-                      color={colores.textoClaro}
-                    />
+                  <View style={styles.mesFila}>
+                    <Text style={styles.mes}>
+                      {grupo.titulo}
+                    </Text>
+
+                    <Pressable
+                      style={styles.calendario}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Abrir calendario de ${grupo.titulo}`}
+                      hitSlop={8}
+                      onPress={() =>
+                        abrirCalendario(
+                          grupo.anio,
+                          grupo.mes,
+                        )
+                      }
+                    >
+                      <Ionicons
+                        name="calendar-outline"
+                        size={14}
+                        color={colores.textoClaro}
+                      />
+                    </Pressable>
                   </View>
-                  <View style={styles.datos}>
-                    <Text style={styles.nombre}>{m.nombre}</Text>
-                    <Text style={styles.fecha}>{formatearFecha(m.fecha)}</Text>
-                  </View>
-                  <Text style={styles.monto}>{formatearMonto(m.monto)}</Text>
+
+                  {grupo.movimientos.map((movimiento) => (
+                    <View
+                      key={movimiento.id}
+                      style={styles.fila}
+                    >
+                      <View style={styles.iconoCaja}>
+                        <MaterialCommunityIcons
+                          name={
+                            ICONOS[movimiento.categoriaId] ??
+                            ICONOS.personalizada
+                          }
+                          size={22}
+                          color={colores.textoClaro}
+                        />
+                      </View>
+
+                      <View style={styles.datos}>
+                        <Text style={styles.nombre}>
+                          {movimiento.nombre}
+                        </Text>
+
+                        <Text style={styles.fecha}>
+                          {formatearFecha(movimiento.fecha)}
+                        </Text>
+                      </View>
+
+                      <Text style={styles.monto}>
+                        {MONEDA.format(-movimiento.monto)}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
               ))}
-            </View>
-          ))}
 
-          <Pressable
-            style={styles.boton}
-            onPress={() =>
-              router.push({
-                pathname: '/Pestanas/Categorias/Agregar-gasto',
-                params: { idCategoria: categoria?.id },
-              })
-            }
-          >
-            <Text style={styles.textoBoton}>Agregar Gastos</Text>
-          </Pressable>
+              <Pressable
+                style={[
+                  styles.boton,
+                  !puedeAgregar && styles.deshabilitado,
+                ]}
+                disabled={!puedeAgregar}
+                accessibilityRole="button"
+                accessibilityState={{
+                  disabled: !puedeAgregar,
+                }}
+                onPress={agregarGasto}
+              >
+                <Text style={styles.textoBoton}>
+                  Agregar Gastos
+                </Text>
+              </Pressable>
+            </>
+          )}
         </ScrollView>
       </View>
     </View>
@@ -152,57 +368,143 @@ export default function DetalleCategoria() {
 }
 
 const styles = StyleSheet.create({
-  fondo: { flex: 1, backgroundColor: colores.fondo, alignItems: 'center' },
-  pantalla: { flex: 1, width: '100%', maxWidth: 430 },
-  encabezado: { paddingTop: 48, paddingHorizontal: 24, paddingBottom: 24, gap: 12 },
-  barraTitulo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  lado: { width: 32 },
-  titulo: { fontSize: 16, fontWeight: '600', color: colores.textoPrincipal },
+  fondo: {
+    flex: 1,
+    backgroundColor: colores.fondo,
+    alignItems: 'center',
+  },
+  pantalla: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 430,
+  },
+  encabezado: {
+    paddingHorizontal: 24,
+    paddingBottom: 24,
+    gap: 16,
+  },
+  barraTitulo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 40,
+    gap: 12,
+  },
+  lado: {
+    width: 34,
+    height: 34,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  ladoDerecho: {
+    width: 34,
+    height: 34,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  titulo: {
+    flex: 1,
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 16,
+    color: colores.textoPrincipal,
+    textAlign: 'center',
+  },
   campana: {
-    width: 26, height: 26, borderRadius: 13,
-    backgroundColor: colores.mentaClara, alignItems: 'center', justifyContent: 'center',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colores.mentaClara,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  resumen: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18 },
-  etiqueta: { fontSize: 10, color: colores.textoEtiqueta },
-  saldo: { fontSize: 20, fontWeight: '700', color: colores.textoPrincipal },
-  divisor: { width: 1, height: 36, backgroundColor: colores.borde },
-  barra: {
-    height: 20, borderRadius: 10, backgroundColor: colores.verdeProgreso,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    overflow: 'hidden',
-  },
-  barraRelleno: {
-    width: '30%', height: '100%', backgroundColor: colores.acento,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  barraTexto: { fontSize: 9, color: colores.textoClaro, fontWeight: '600' },
-  barraMonto: { fontSize: 9, color: colores.textoPrincipal, paddingRight: 10 },
-  mensaje: { fontSize: 11, color: colores.textoPrincipal, textAlign: 'center' },
   hoja: {
-    flex: 1, backgroundColor: colores.hojaClara,
-    borderTopLeftRadius: 44, borderTopRightRadius: 44,
+    flex: 1,
+    backgroundColor: colores.hojaClara,
+    borderTopLeftRadius: 44,
+    borderTopRightRadius: 44,
   },
-  contenido: { padding: 24, paddingTop: 28, gap: 16 },
-  vacio: { textAlign: 'center', color: colores.textoSecundario },
-  grupo: { gap: 12 },
-  mesFila: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  mes: { fontSize: 13, fontWeight: '600', color: colores.textoPrincipal },
+  contenido: {
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    gap: 24,
+  },
+  vacio: {
+    fontFamily: 'Poppins_400Regular',
+    fontSize: 13,
+    textAlign: 'center',
+    color: colores.textoPrincipal,
+  },
+  grupo: {
+    gap: 12,
+  },
+  mesFila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  mes: {
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 13,
+    color: colores.textoPrincipal,
+  },
   calendario: {
-    width: 24, height: 24, borderRadius: 8,
-    backgroundColor: colores.acento, alignItems: 'center', justifyContent: 'center',
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: colores.acento,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  fila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  fila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   iconoCaja: {
-    width: 40, height: 40, borderRadius: 12,
-    alignItems: 'center', justifyContent: 'center',
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colores.azulClaro,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  datos: { flex: 1 },
-  nombre: { fontSize: 13, fontWeight: '600', color: colores.textoPrincipal },
-  fecha: { fontSize: 10, color: colores.azul },
-  monto: { fontSize: 13, fontWeight: '600', color: colores.azul },
+  datos: {
+    flex: 1,
+  },
+  nombre: {
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 13,
+    color: colores.textoPrincipal,
+  },
+  fecha: {
+    fontFamily: 'Poppins_400Regular',
+    fontSize: 10,
+    color: colores.textoPrincipal,
+  },
+  monto: {
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 12,
+    color: colores.azul,
+    flexShrink: 1,
+    textAlign: 'right',
+  },
   boton: {
-    marginTop: 8, alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 32,
-    borderRadius: 20, backgroundColor: colores.acento,
+    marginTop: 8,
+    alignSelf: 'center',
+    minHeight: 44,
+    paddingVertical: 12,
+    paddingHorizontal: 32,
+    borderRadius: 24,
+    backgroundColor: colores.acento,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  textoBoton: { color: colores.textoPrincipal, fontWeight: '600', fontSize: 12 },
+  textoBoton: {
+    fontFamily: 'Poppins_600SemiBold',
+    color: colores.textoClaro,
+    fontSize: 13,
+  },
+  deshabilitado: {
+    opacity: 0.6,
+  },
 });

@@ -1,7 +1,6 @@
-
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -18,30 +17,39 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import FichaCategoria from "@/components/finanzas/FichaCategoria";
 import PresupuestoMensual from "@/components/finanzas/PresupuestoMensual";
 import ResumenSaldo from "@/components/finanzas/ResumenSaldo";
-import { CATEGORIAS } from "@/constants/categorias";
+import MensajeError from "@/components/ui/MensajeError";
 import { colores } from "@/constants/colores";
 import { medidas } from "@/constants/espaciado";
+import { useCategorias } from "@/hooks/useCategorias";
 import { useMovimientos } from "@/hooks/useMovimientos";
-import type { Categoria } from "@/tipos/categoria";
+import { auth } from "@/servicios/firebase";
+import { crearCategoria } from "@/servicios/servicioCategorias";
 import { calcularResumen } from "@/utilidades/resumenFinanciero";
 
 export default function PantallaCategorias() {
   const router = useRouter();
-    const [seleccionadaId, setSeleccionadaId] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
 
-  // Los mismos datos que utiliza Inicio.
   const { movimientos } = useMovimientos();
   const resumen = calcularResumen(movimientos);
+
+  const {
+    uid,
+    categorias,
+    cargando,
+    error,
+    reintentar,
+  } = useCategorias();
 
   const [modalVisible, setModalVisible] = useState(false);
   const [nombreNuevo, setNombreNuevo] = useState("");
   const [errorCategoria, setErrorCategoria] = useState("");
-
-  // Categorías temporales hasta conectarlas con Firestore.
-  const [categorias, setCategorias] = useState<Categoria[]>(CATEGORIAS);
+  const [guardando, setGuardando] = useState(false);
+  const guardandoRef = useRef(false);
 
   function cerrarModal() {
+    if (guardandoRef.current) return;
+
     setModalVisible(false);
     setNombreNuevo("");
     setErrorCategoria("");
@@ -53,11 +61,29 @@ export default function PantallaCategorias() {
     setModalVisible(true);
   }
 
-  function guardarCategoria() {
+  async function guardarCategoria() {
+    if (guardandoRef.current) return;
+
     const nombre = nombreNuevo.trim();
 
+    if (!uid || auth.currentUser?.uid !== uid) {
+      setErrorCategoria("Inicia sesión para crear una categoría.");
+      return;
+    }
+
     if (!nombre) {
-      setErrorCategoria("Escribe el nombre de la categoría");
+      setErrorCategoria("Escribe el nombre de la categoría.");
+      return;
+    }
+
+    // Coincide con las restricciones de tus reglas actuales.
+    if (
+      nombre.length > 40 ||
+      !/^[A-Za-z0-9_-]+( [A-Za-z0-9_-]+)*$/.test(nombre)
+    ) {
+      setErrorCategoria(
+        "Usa hasta 40 caracteres: letras sin tildes, números, espacios simples, guiones o guiones bajos.",
+      );
       return;
     }
 
@@ -67,31 +93,50 @@ export default function PantallaCategorias() {
     );
 
     if (yaExiste) {
-      setErrorCategoria("Ya existe una categoría con ese nombre");
+      setErrorCategoria("Ya existe una categoría con ese nombre.");
       return;
     }
 
-    const nueva: Categoria = {
-      id: "personalizada",
-      nombre,
-      icono: "personalizada",
-    };
+    guardandoRef.current = true;
+    setGuardando(true);
+    setErrorCategoria("");
 
-    setCategorias((actuales) => {
-      const sinMas = actuales.filter((categoria) => categoria.id !== "mas");
+    try {
+      await crearCategoria(uid, {
+        nombre,
+        icono: "personalizada",
+      });
 
-      const mas = actuales.filter((categoria) => categoria.id === "mas");
+      // useCategorias recibe la nueva categoría desde Firebase.
+      setModalVisible(false);
+      setNombreNuevo("");
+    } catch (fallo) {
+      console.error("Error al crear categoría:", fallo);
 
-      return [...sinMas, nueva, ...mas];
-    });
+      const codigo = (fallo as { code?: string } | null)?.code;
 
-    cerrarModal();
+      setErrorCategoria(
+        codigo === "permission-denied"
+          ? "Firebase no permitió guardar la categoría. Revisa las reglas y el campo claveReserva del servicio."
+          : fallo instanceof Error
+            ? fallo.message
+            : "No pudimos guardar la categoría. Inténtalo nuevamente.",
+      );
+    } finally {
+      guardandoRef.current = false;
+      setGuardando(false);
+    }
   }
 
   return (
     <View style={styles.fondo}>
       <View style={styles.pantalla}>
-        <View style={[styles.encabezado, { paddingTop: insets.top + 16 }]}>
+        <View
+          style={[
+            styles.encabezado,
+            { paddingTop: insets.top + 16 },
+          ]}
+        >
           <View style={styles.barraTitulo}>
             <Pressable
               style={styles.lado}
@@ -139,7 +184,6 @@ export default function PantallaCategorias() {
             />
           </View>
 
-          {/* Mismo presupuesto general y mismos gastos que Inicio. */}
           <PresupuestoMensual movimientos={movimientos} />
         </View>
 
@@ -148,30 +192,54 @@ export default function PantallaCategorias() {
           contentContainerStyle={[
             styles.cuadricula,
             {
-              paddingBottom: medidas.alturaBarra + insets.bottom + 24,
+              paddingBottom:
+                medidas.alturaBarra + insets.bottom + 24,
             },
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {categorias.map((categoria, indice) => (
-            <View key={`${categoria.id}-${indice}`} style={styles.celda}>
-              <FichaCategoria
-                categoria={categoria}
-                alPresionar={
-                  categoria.id === "mas"
-                    ? abrirModal
-                    : categoria.id === "ahorros"
-                      ? () => router.push("/Pestanas/Categorias/Ahorros")
-                      : categoria.id === "personalizada"
-                        ? () => {
-                            // Pendiente: detalle de categoría personalizada.
-                          }
-                        : undefined
-                }
+          {cargando ? (
+            <Text style={styles.aviso}>
+              Cargando categorías...
+            </Text>
+          ) : error ? (
+            <View style={styles.estado}>
+              <MensajeError
+                mensaje={error}
+                onReintentar={reintentar}
               />
             </View>
-          ))}
+          ) : !uid ? (
+            <Text style={styles.aviso}>
+              Inicia sesión para consultar tus categorías.
+            </Text>
+          ) : (
+            categorias.map((categoria) => (
+              <View key={categoria.id} style={styles.celda}>
+                <FichaCategoria
+                  categoria={categoria}
+                  alPresionar={
+                    categoria.id === "mas"
+                      ? abrirModal
+                      : categoria.id === "ahorros"
+                        ? () =>
+                            router.push(
+                              "/Pestanas/Categorias/Ahorros",
+                            )
+                        : () =>
+                            router.push({
+                              pathname:
+                                "/Pestanas/Categorias/[IdCategoria]",
+                              params: {
+                                IdCategoria: categoria.id,
+                              },
+                            })
+                  }
+                />
+              </View>
+            ))
+          )}
         </ScrollView>
       </View>
 
@@ -185,19 +253,30 @@ export default function PantallaCategorias() {
           style={styles.fondoModal}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
-          <View style={styles.tarjetaModal} accessibilityViewIsModal>
-            <Text style={styles.tituloModal}>Nueva categoría</Text>
+          <View
+            style={styles.tarjetaModal}
+            accessibilityViewIsModal
+          >
+            <Text style={styles.tituloModal}>
+              Nueva categoría
+            </Text>
 
             <TextInput
-              style={[styles.campo, !!errorCategoria && styles.campoError]}
+              style={[
+                styles.campo,
+                !!errorCategoria && styles.campoError,
+              ]}
               placeholder="Nombre de la categoría"
               placeholderTextColor={colores.textoSecundario}
               value={nombreNuevo}
+              editable={!guardando}
               onChangeText={(texto) => {
                 setNombreNuevo(texto);
                 setErrorCategoria("");
               }}
-              onSubmitEditing={guardarCategoria}
+              onSubmitEditing={() => {
+                void guardarCategoria();
+              }}
               autoFocus
               autoCapitalize="sentences"
               maxLength={40}
@@ -205,26 +284,47 @@ export default function PantallaCategorias() {
             />
 
             {!!errorCategoria && (
-              <Text style={styles.error} accessibilityLiveRegion="polite">
+              <Text
+                style={styles.error}
+                accessibilityLiveRegion="polite"
+              >
                 {errorCategoria}
               </Text>
             )}
 
             <View style={styles.botones}>
               <Pressable
-                style={styles.botonCancelar}
+                style={[
+                  styles.botonCancelar,
+                  guardando && styles.deshabilitado,
+                ]}
                 onPress={cerrarModal}
+                disabled={guardando}
                 accessibilityRole="button"
               >
-                <Text style={styles.textoCancelar}>Cancelar</Text>
+                <Text style={styles.textoCancelar}>
+                  Cancelar
+                </Text>
               </Pressable>
 
               <Pressable
-                style={styles.botonGuardar}
-                onPress={guardarCategoria}
+                style={[
+                  styles.botonGuardar,
+                  guardando && styles.deshabilitado,
+                ]}
+                onPress={() => {
+                  void guardarCategoria();
+                }}
+                disabled={guardando}
                 accessibilityRole="button"
+                accessibilityState={{
+                  disabled: guardando,
+                  busy: guardando,
+                }}
               >
-                <Text style={styles.textoGuardar}>Guardar</Text>
+                <Text style={styles.textoGuardar}>
+                  {guardando ? "Guardando..." : "Guardar"}
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -301,6 +401,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 28,
   },
+  estado: {
+    width: "100%",
+    paddingHorizontal: 8,
+  },
+  aviso: {
+    width: "100%",
+    textAlign: "center",
+    fontFamily: "Poppins_400Regular",
+    color: colores.textoPrincipal,
+    paddingHorizontal: 16,
+  },
   fondoModal: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.5)",
@@ -356,17 +467,20 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_400Regular",
     color: colores.textoPrincipal,
   },
- botonGuardar: {
-  flex: 1,
-  minHeight: 44,
-  padding: 12,
-  borderRadius: 24,
-  backgroundColor: colores.acento,
-  alignItems: "center",
-  justifyContent: "center",
-},
+  botonGuardar: {
+    flex: 1,
+    minHeight: 44,
+    padding: 12,
+    borderRadius: 24,
+    backgroundColor: colores.acento,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   textoGuardar: {
     fontFamily: "Poppins_500Medium",
     color: colores.textoClaro,
+  },
+  deshabilitado: {
+    opacity: 0.6,
   },
 });
