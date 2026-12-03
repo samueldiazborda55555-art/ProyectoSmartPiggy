@@ -7,6 +7,7 @@ import { ICONOS } from '../../../src/components/finanzas/FichaCategoria';
 import { CATEGORIAS } from '../../../src/constants/categorias';
 import { colores } from '../../../src/constants/colores';
 import { MOVIMIENTOS } from '../../../src/datos-falsos-backend/movimientos';
+import { useAbrirCalendario } from '../../../src/hooks/useAbrirCalendario';
 import { CategoriaId } from '../../../src/tipos/categoria';
 import { Movimiento } from '../../../src/tipos/movimiento';
 
@@ -42,6 +43,7 @@ function agruparPorMes(lista: Movimiento[]) {
 
 export default function DetalleCategoria() {
   const router = useRouter();
+  const abrirCalendario = useAbrirCalendario();
   const { idCategoria } = useLocalSearchParams<{ idCategoria?: string }>();
 
   // Al volver a esta pantalla se vuelve a dibujar, para ver los gastos nuevos
@@ -106,9 +108,19 @@ export default function DetalleCategoria() {
             <View key={mes} style={styles.grupo}>
               <View style={styles.mesFila}>
                 <Text style={styles.mes}>{mes}</Text>
-                <View style={styles.calendario}>
+                <Pressable
+                  style={styles.calendario}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Abrir calendario de ${mes}`}
+                  hitSlop={8}
+                  onPress={() => {
+                    // Abre el calendario en el mes de esta lista
+                    const f = new Date(lista[0].fecha);
+                    abrirCalendario(f.getFullYear(), f.getMonth());
+                  }}
+                >
                   <Ionicons name="calendar-outline" size={14} color={colores.textoClaro} />
-                </View>
+                </Pressable>
               </View>
               {lista.map((m, i) => (
                 <View key={m.id} style={styles.fila}>

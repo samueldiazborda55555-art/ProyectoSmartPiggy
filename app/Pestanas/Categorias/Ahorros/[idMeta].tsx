@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import ProgresoCircular from '../../../../src/components/finanzas/ProgresoCircular';
 import { colores } from '../../../../src/constants/colores';
 import { METAS } from '../../../../src/datos-falsos-backend/metas';
+import { useAbrirCalendario } from '../../../../src/hooks/useAbrirCalendario';
 import { Aporte } from '../../../../src/tipos/meta';
 
 type NombreIcono = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -45,6 +46,7 @@ function formatearFecha(fecha: string) {
 
 export default function DetalleMeta() {
   const router = useRouter();
+    const abrirCalendario = useAbrirCalendario();
 
   // Al volver a esta pantalla se vuelve a dibujar, para ver los aportes nuevos
   const [, refrescar] = useState(0);
@@ -140,9 +142,19 @@ export default function DetalleMeta() {
             <View key={mes} style={styles.grupo}>
               <View style={styles.mesFila}>
                 <Text style={styles.mes}>{mes}</Text>
-                <View style={styles.calendario}>
+                                <Pressable
+                  style={styles.calendario}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Abrir calendario de ${mes}`}
+                  hitSlop={8}
+                  onPress={() => {
+                    // Abre el calendario en el mes de esta lista
+                    const f = new Date(lista[0].fecha);
+                    abrirCalendario(f.getFullYear(), f.getMonth());
+                  }}
+                >
                   <Ionicons name="calendar-outline" size={14} color={colores.textoClaro} />
-                </View>
+                </Pressable>
               </View>
               {lista.map((a, i) => (
                 <View key={a.id} style={styles.fila}>

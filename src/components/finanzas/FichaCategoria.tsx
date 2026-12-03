@@ -22,8 +22,6 @@ export const ICONOS: Record<CategoriaId, NombreIcono> = {
   mas: 'plus',
 };
 
-
-
 interface Props {
   categoria: Categoria;
   seleccionada?: boolean;
@@ -47,19 +45,27 @@ export default function FichaCategoria({
 
   return (
     <Pressable style={styles.contenedor} onPress={manejarToque}>
-      <View
-        style={[
-          styles.cuadro,
-          { backgroundColor: seleccionada ? colores.azul : colores.azulClaro },
-        ]}
-      >
-        <MaterialCommunityIcons
-          name={ICONOS[categoria.id]}
-          size={36}
-          color={colores.textoClaro}
-        />
-      </View>
-      <Text style={styles.nombre}>{categoria.nombre}</Text>
+      {({ pressed }) => (
+        <>
+          {/* Azul claro siempre; azul oscuro solo mientras se presiona */}
+          <View
+            style={[
+              styles.cuadro,
+              {
+                backgroundColor:
+                  seleccionada || pressed ? colores.azul : colores.azulClaro,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name={ICONOS[categoria.id]}
+              size={36}
+              color={colores.textoClaro}
+            />
+          </View>
+          <Text style={styles.nombre}>{categoria.nombre}</Text>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -77,9 +83,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   nombre: {
-  fontSize: 11,
-  fontWeight: '600',
-  color: colores.textoPrincipal,
-  textAlign: 'center',
-},
+    fontSize: 11,
+    fontWeight: '600',
+    color: colores.textoPrincipal,
+    textAlign: 'center',
+  },
 });

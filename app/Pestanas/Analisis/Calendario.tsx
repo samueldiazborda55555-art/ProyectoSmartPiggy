@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
@@ -17,10 +18,14 @@ type Vista = "gastos" | "categorias";
 export default function Calendario() {
   const { movimientos } = useMovimientos();
 
+   // Si llega desde una lista (categoría o meta), se abre en el mes de esa lista
+  const { anio: anioParam, mes: mesParam } = useLocalSearchParams<{ anio?: string; mes?: string }>();
+  const desdeLista = anioParam !== undefined && mesParam !== undefined;
+
   const hoy = new Date();
-  const [anio, setAnio] = useState(hoy.getFullYear());
-  const [mes, setMes] = useState(hoy.getMonth());
-  const [dia, setDia] = useState<number | null>(hoy.getDate());
+  const [anio, setAnio] = useState(desdeLista ? Number(anioParam) : hoy.getFullYear());
+  const [mes, setMes] = useState(desdeLista ? Number(mesParam) : hoy.getMonth());
+  const [dia, setDia] = useState<number | null>(desdeLista ? null : hoy.getDate());
   const [vista, setVista] = useState<Vista>("gastos");
 
   const diasMarcados = diasConMovimientos(movimientos, anio, mes);

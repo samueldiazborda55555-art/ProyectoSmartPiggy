@@ -26,6 +26,7 @@ import { calcularResumen } from "@/utilidades/resumenFinanciero";
 
 export default function PantallaCategorias() {
   const router = useRouter();
+    const [seleccionadaId, setSeleccionadaId] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
 
   // Los mismos datos que utiliza Inicio.
@@ -156,7 +157,6 @@ export default function PantallaCategorias() {
             <View key={`${categoria.id}-${indice}`} style={styles.celda}>
               <FichaCategoria
                 categoria={categoria}
-                seleccionada={categoria.id === "comida"}
                 alPresionar={
                   categoria.id === "mas"
                     ? abrirModal
