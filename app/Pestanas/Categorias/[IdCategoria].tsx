@@ -1,14 +1,12 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ICONOS } from '../../../src/components/finanzas/FichaCategoria';
 import { CATEGORIAS } from '../../../src/constants/categorias';
 import { colores } from '../../../src/constants/colores';
-import { MOVIMIENTOS } from '../../../src/datos-falsos-backend/movimientos';
 import { useAbrirCalendario } from '../../../src/hooks/useAbrirCalendario';
-import { CategoriaId } from '../../../src/tipos/categoria';
+import { useMovimientos } from '@/hooks/useMovimientos';
 import { Movimiento } from '../../../src/tipos/movimiento';
 
 const MESES = [
@@ -44,21 +42,11 @@ function agruparPorMes(lista: Movimiento[]) {
 export default function DetalleCategoria() {
   const router = useRouter();
   const abrirCalendario = useAbrirCalendario();
-  const { idCategoria } = useLocalSearchParams<{ idCategoria?: string }>();
-
-  // Al volver a esta pantalla se vuelve a dibujar, para ver los gastos nuevos
-  const [, refrescar] = useState(0);
-  useFocusEffect(
-    useCallback(() => {
-      refrescar((n) => n + 1);
-    }, [])
-  );
-
-  // Si no llega ningún id (solo pasa en la prueba), se muestra Comida
-  const id = (idCategoria ?? 'comida') as CategoriaId;
-  const categoria = CATEGORIAS.find((c) => c.id === id);
-
-  const movimientos = MOVIMIENTOS.filter((m) => m.categoriaId === id);
+  const { IdCategoria } = useLocalSearchParams<{ IdCategoria: string }>();
+  const categoria = CATEGORIAS.find((c) => c.id === IdCategoria && c.id !== 'mas');
+  const { movimientos: todos, cargando } = useMovimientos();
+  const movimientos = todos.filter((m) => m.tipo === 'gasto' && m.categoriaId === categoria?.id);
+  const gastoTotal = movimientos.reduce((total, movimiento) => total + movimiento.monto, 0);
   const grupos = agruparPorMes(movimientos);
 
   return (
@@ -86,7 +74,7 @@ export default function DetalleCategoria() {
             <View style={styles.divisor} />
             <View>
               <Text style={styles.etiqueta}>Gasto Total</Text>
-              <Text style={[styles.saldo, { color: colores.acento }]}>-$1,187.40</Text>
+              <Text style={[styles.saldo, { color: colores.acento }]}>{formatearMonto(gastoTotal)}</Text>
             </View>
           </View>
 
@@ -100,7 +88,7 @@ export default function DetalleCategoria() {
         </View>
 
         <ScrollView style={styles.hoja} contentContainerStyle={styles.contenido}>
-          {grupos.length === 0 && (
+          {!cargando && grupos.length === 0 && (
             <Text style={styles.vacio}>No hay movimientos en esta categoría.</Text>
           )}
 
@@ -149,7 +137,10 @@ export default function DetalleCategoria() {
           <Pressable
             style={styles.boton}
             onPress={() =>
-              router.push(`/Pestanas/Categorias/Agregar-gasto?idCategoria=${id}` as any)
+              router.push({
+                pathname: '/Pestanas/Categorias/Agregar-gasto',
+                params: { idCategoria: categoria?.id },
+              })
             }
           >
             <Text style={styles.textoBoton}>Agregar Gastos</Text>

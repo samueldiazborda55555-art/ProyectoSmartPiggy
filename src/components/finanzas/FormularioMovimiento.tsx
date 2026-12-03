@@ -44,6 +44,8 @@ interface Props {
   placeholderNombre?: string;
   textoGuardar?: string;
   datosIniciales?: Partial<DatosFormulario>;
+  mostrarDetalles?: boolean;
+  validarMonto?: (monto: number) => string | null;
   onGuardar?: (
     datos: DatosFormulario
   ) => void | Promise<void>;
@@ -60,6 +62,8 @@ export default function FormularioMovimiento({
   placeholderNombre = "Ejemplo: Mercado",
   textoGuardar = "Guardar",
   datosIniciales,
+  mostrarDetalles = true,
+  validarMonto,
   onGuardar,
 }: Props) {
   const [fecha, setFecha] = useState(
@@ -151,7 +155,13 @@ export default function FormularioMovimiento({
       return;
     }
 
-    if (!nombre.trim()) {
+    const errorMonto = validarMonto?.(montoNumerico);
+    if (errorMonto) {
+      setError(errorMonto);
+      return;
+    }
+
+    if (mostrarDetalles && !nombre.trim()) {
       setError("Escribe el nombre del movimiento.");
       return;
     }
@@ -310,47 +320,51 @@ export default function FormularioMovimiento({
         </Text>
       </View>
 
-      <View style={styles.bloque}>
-        <Text style={styles.etiqueta}>
-          {etiquetaNombre}
-        </Text>
+      {mostrarDetalles && (
+        <>
+          <View style={styles.bloque}>
+            <Text style={styles.etiqueta}>
+              {etiquetaNombre}
+            </Text>
 
-        <TextInput
-          style={styles.input}
-          value={nombre}
-          onChangeText={(texto) => {
-            setNombre(texto);
-            setError("");
-          }}
-          placeholder={placeholderNombre}
-          placeholderTextColor={colores.textoSecundario}
-          autoCapitalize="sentences"
-          maxLength={100}
-          editable={!guardando}
-          accessibilityLabel={etiquetaNombre}
-        />
-      </View>
+            <TextInput
+              style={styles.input}
+              value={nombre}
+              onChangeText={(texto) => {
+                setNombre(texto);
+                setError("");
+              }}
+              placeholder={placeholderNombre}
+              placeholderTextColor={colores.textoSecundario}
+              autoCapitalize="sentences"
+              maxLength={100}
+              editable={!guardando}
+              accessibilityLabel={etiquetaNombre}
+            />
+          </View>
 
-      <View style={styles.bloque}>
-        <Text style={styles.etiqueta}>
-          Mensaje (opcional)
-        </Text>
+          <View style={styles.bloque}>
+            <Text style={styles.etiqueta}>
+              Mensaje (opcional)
+            </Text>
 
-        <TextInput
-          style={styles.mensaje}
-          value={mensaje}
-          onChangeText={(texto) => {
-            setMensaje(texto);
-            setError("");
-          }}
-          placeholder="Escribe una nota"
-          placeholderTextColor={colores.textoSecundario}
-          multiline
-          maxLength={500}
-          editable={!guardando}
-          accessibilityLabel="Mensaje opcional"
-        />
-      </View>
+            <TextInput
+              style={styles.mensaje}
+              value={mensaje}
+              onChangeText={(texto) => {
+                setMensaje(texto);
+                setError("");
+              }}
+              placeholder="Escribe una nota"
+              placeholderTextColor={colores.textoSecundario}
+              multiline
+              maxLength={500}
+              editable={!guardando}
+              accessibilityLabel="Mensaje opcional"
+            />
+          </View>
+        </>
+      )}
 
       {!!error && (
         <Text

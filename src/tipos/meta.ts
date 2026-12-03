@@ -10,5 +10,6 @@ export interface Meta {
   icono: string;
   montoObjetivo: number;
   montoAhorrado: number;
-  aportes: Aporte[];
+  estado?: 'activa' | 'enBorrado';
+  aportes?: Aporte[];
 }

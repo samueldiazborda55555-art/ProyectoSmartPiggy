@@ -3,12 +3,15 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import FormularioMovimiento, {
-    DatosFormulario,
-} from '../../../src/components/finanzas/FormularioMovimiento';
-import { colores } from '../../../src/constants/colores';
-import { MOVIMIENTOS } from '../../../src/datos-falsos-backend/movimientos';
-import { CategoriaId } from '../../../src/tipos/categoria';
+  type DatosFormulario,
+} from '@/components/finanzas/FormularioMovimiento';
+import { CATEGORIAS } from '@/constants/categorias';
+import { colores } from '@/constants/colores';
+import { auth } from '@/servicios/firebase';
+import { crearMovimiento } from '@/servicios/servicioMovimientos';
+import { fechaFormularioAISO } from '@/utilidades/formularioMovimiento';
 
+const OPCIONES_GASTO = CATEGORIAS.filter((categoria) => categoria.id !== 'mas');
 // Colores del Figma (todavía no están en colores.ts)
 const VERDE = '#0e8a4b';
 const GRIS_HOJA = '#e9eff2';
@@ -16,30 +19,44 @@ const GRIS_HOJA = '#e9eff2';
 export default function AgregarGasto() {
   const router = useRouter();
   const { idCategoria } = useLocalSearchParams<{ idCategoria?: string }>();
+  const categoriaInicial = OPCIONES_GASTO.find((categoria) => categoria.id === idCategoria);
 
-  const guardar = (datos: DatosFormulario) => {
-    // Si la fecha escrita no se entiende, se usa la de hoy
-    const fecha = new Date(datos.fecha);
+  function volver() {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
 
-    // Se agrega a la lista de datos falsos (no queda guardado al cerrar la app)
-    MOVIMIENTOS.push({
-      id: `m${MOVIMIENTOS.length + 1}`,
+    router.replace('/Pestanas/Categorias');
+  }
+
+  async function guardar(datos: DatosFormulario) {
+    const usuario = auth.currentUser;
+    if (!usuario) {
+      throw new Error('Debes iniciar sesión para guardar un gasto.');
+    }
+
+    const categoria = OPCIONES_GASTO.find((opcion) => opcion.id === datos.opcionId);
+    if (!categoria) {
+      throw new Error('Selecciona una categoría de gasto.');
+    }
+
+    await crearMovimiento(usuario.uid, {
       tipo: 'gasto',
-      fecha: (isNaN(fecha.getTime()) ? new Date() : fecha).toISOString(),
+      categoriaId: categoria.id,
+      fecha: fechaFormularioAISO(datos.fecha),
       monto: datos.monto,
-      nombre: datos.nombre || 'Gasto',
-      categoriaId: (datos.opcionId ?? idCategoria ?? 'comida') as CategoriaId,
-      mensaje: datos.mensaje,
+      nombre: datos.nombre,
+      ...(datos.mensaje ? { mensaje: datos.mensaje } : {}),
     });
 
-    router.back();
-  };
-
+    volver();
+  }
   return (
     <View style={styles.fondo}>
       <View style={styles.pantalla}>
         <View style={styles.encabezado}>
-          <Pressable style={styles.lado} onPress={() => router.back()}>
+          <Pressable style={styles.lado} onPress={volver}>
             <Ionicons name="arrow-back" size={22} color={colores.textoPrincipal} />
           </Pressable>
           <Text style={styles.titulo}>Agregar Gastos</Text>
@@ -51,7 +68,12 @@ export default function AgregarGasto() {
         </View>
 
         <ScrollView style={styles.hoja} contentContainerStyle={styles.contenido}>
-          <FormularioMovimiento onGuardar={guardar} />
+          <FormularioMovimiento
+            key={categoriaInicial?.id}
+            opciones={OPCIONES_GASTO}
+            opcionInicial={categoriaInicial?.id}
+            onGuardar={guardar}
+          />
         </ScrollView>
       </View>
     </View>

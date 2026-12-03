@@ -1,83 +1,175 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-import FormularioMovimiento, {
-    DatosFormulario,
-} from '../../../../src/components/finanzas/FormularioMovimiento';
-import { colores } from '../../../../src/constants/colores';
-import { METAS } from '../../../../src/datos-falsos-backend/metas';
-
-// Colores del Figma (todavía no están en colores.ts)
-const VERDE = '#0e8a4b';
-const GRIS_HOJA = '#e9eff2';
+import EncabezadoPantalla from "@/components/disposicion/EncabezadoPantalla";
+import PantallaBase from "@/components/disposicion/PantallaBase";
+import type { DatosFormulario } from "@/components/finanzas/FormularioMovimiento";
+import FormularioMovimiento from "@/components/finanzas/FormularioMovimiento";
+import AvisoSinConexion from "@/components/ui/AvisoSinConexion";
+import MensajeError from "@/components/ui/MensajeError";
+import { colores } from "@/constants/colores";
+import { useMetas } from "@/hooks/useMetas";
+import { auth } from "@/servicios/firebase";
+import { agregarAporte } from "@/servicios/servicioMetas";
+import { fechaFormularioAISO } from "@/utilidades/formularioMovimiento";
 
 export default function AgregarAhorro() {
   const router = useRouter();
-  const { idMeta } = useLocalSearchParams<{ idMeta?: string }>();
 
-  const guardar = (datos: DatosFormulario) => {
-    const meta = METAS.find((m) => m.id === (datos.opcionId ?? idMeta));
+  const parametros = useLocalSearchParams<{
+    idMeta?: string | string[];
+  }>();
 
-    if (meta) {
-      const fecha = new Date(datos.fecha);
+  const idMeta = Array.isArray(parametros.idMeta)
+    ? parametros.idMeta[0]
+    : parametros.idMeta;
 
-      // Se suma a la lista de datos falsos (no queda guardado al cerrar la app)
-      meta.aportes.push({
-        id: `a${Date.now()}`,
-        fecha: (isNaN(fecha.getTime()) ? new Date() : fecha).toISOString(),
-        monto: datos.monto,
-      });
-      meta.montoAhorrado += datos.monto;
+  const { uid, metas, cargando, error, reintentar } = useMetas();
+
+  const [versionFormulario, setVersionFormulario] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      setVersionFormulario((actual) => actual + 1);
+    }, []),
+  );
+
+  const disponibles = metas.filter((meta) => meta.estado === "activa");
+
+  const metaInicial = disponibles.find((meta) => meta.id === idMeta);
+
+  async function guardar(datos: DatosFormulario): Promise<void> {
+    const usuario = auth.currentUser;
+
+    if (!usuario || usuario.uid !== uid) {
+      throw new Error("Debes iniciar sesión para registrar un aporte.");
     }
 
-    router.back();
-  };
+    const meta = disponibles.find((opcion) => opcion.id === datos.opcionId);
+
+    if (!meta) {
+      throw new Error("Selecciona una meta activa de tu cuenta.");
+    }
+
+    if (!Number.isSafeInteger(datos.monto) || datos.monto <= 0) {
+      throw new Error("Escribe el aporte en pesos enteros y mayor que cero.");
+    }
+
+    try {
+      await agregarAporte(usuario.uid, meta.id, {
+        fecha: fechaFormularioAISO(datos.fecha),
+        monto: datos.monto,
+      });
+    } catch (fallo) {
+      console.error("Error al guardar el aporte:", fallo);
+
+      throw fallo;
+    }
+
+    router.dismissTo({
+      pathname: "/Pestanas/Categorias/Ahorros/[idMeta]",
+      params: { idMeta: meta.id },
+    });
+  }
 
   return (
-    <View style={styles.fondo}>
-      <View style={styles.pantalla}>
-        <View style={styles.encabezado}>
-          <Pressable style={styles.lado} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={22} color={colores.textoPrincipal} />
-          </Pressable>
-          <Text style={styles.titulo}>Agregar Ahorros</Text>
-          <View style={[styles.lado, { alignItems: 'flex-end' }]}>
-            <View style={styles.campana}>
-              <Ionicons name="notifications-outline" size={16} color={VERDE} />
-            </View>
-          </View>
-        </View>
+    <PantallaBase
+      conBarra
+      encabezado={<EncabezadoPantalla titulo="Agregar ahorros" />}
+    >
+      <AvisoSinConexion />
 
-        <ScrollView style={styles.hoja} contentContainerStyle={styles.contenido}>
-          <FormularioMovimiento
-            opciones={METAS.map((m) => ({ id: m.id, nombre: m.nombre }))}
-            textoOpcion="Selecciona la meta"
-            opcionInicial={idMeta}
-            onGuardar={guardar}
-          />
-        </ScrollView>
-      </View>
-    </View>
+      {cargando ? (
+        <View style={styles.estado}>
+          <ActivityIndicator size="large" color={colores.acento} />
+
+          <Text style={styles.texto}>Cargando tus metas...</Text>
+        </View>
+      ) : error ? (
+        <MensajeError mensaje={error} onReintentar={reintentar} />
+      ) : !uid ? (
+        <View style={styles.estado}>
+          <Text style={styles.titulo}>Inicia sesión</Text>
+
+          <Text style={styles.texto}>
+            Necesitas una sesión para registrar ahorros.
+          </Text>
+        </View>
+      ) : disponibles.length === 0 ? (
+        <View style={styles.estado}>
+          <Text style={styles.titulo}>No tienes metas activas</Text>
+
+          <Text style={styles.texto}>
+            Necesitas una meta activa antes de registrar un aporte.
+          </Text>
+
+          <Pressable
+            style={styles.boton}
+            onPress={() => router.replace("/Pestanas/Categorias/Ahorros")}
+            accessibilityRole="button"
+          >
+            <Text style={styles.textoBoton}>Volver a Ahorros</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <FormularioMovimiento
+          key={`${uid}:${metaInicial?.id ?? "nueva"}:` + versionFormulario}
+          opciones={disponibles}
+          etiquetaOpcion="Categoría"
+          textoOpcion="Selecciona la meta"
+          opcionInicial={metaInicial?.id}
+          mostrarDetalles={false}
+          validarMonto={(monto) =>
+            Number.isSafeInteger(monto) && monto > 0
+              ? null
+              : "Escribe el aporte en pesos enteros y mayor que cero."
+          }
+          onGuardar={guardar}
+        />
+      )}
+    </PantallaBase>
   );
 }
 
 const styles = StyleSheet.create({
-  fondo: { flex: 1, backgroundColor: '#ffffff', alignItems: 'center' },
-  pantalla: { flex: 1, width: '100%', maxWidth: 430 },
-  encabezado: {
-    paddingTop: 48, paddingHorizontal: 24, paddingBottom: 20,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  estado: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 32,
+    gap: 16,
   },
-  lado: { width: 32 },
-  titulo: { fontSize: 16, fontWeight: '600', color: colores.textoPrincipal },
-  campana: {
-    width: 26, height: 26, borderRadius: 13,
-    backgroundColor: '#dcefe3', alignItems: 'center', justifyContent: 'center',
+  titulo: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 16,
+    color: colores.textoPrincipal,
+    textAlign: "center",
   },
-  hoja: {
-    flex: 1, backgroundColor: GRIS_HOJA,
-    borderTopLeftRadius: 44, borderTopRightRadius: 44,
+  texto: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 13,
+    lineHeight: 20,
+    color: colores.textoEtiqueta,
+    textAlign: "center",
   },
-  contenido: { padding: 24, paddingTop: 32 },
+  boton: {
+    minHeight: 44,
+    borderRadius: 24,
+    backgroundColor: colores.acento,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  textoBoton: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 13,
+    color: colores.textoClaro,
+  },
 });

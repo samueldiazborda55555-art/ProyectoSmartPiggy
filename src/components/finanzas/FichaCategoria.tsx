@@ -39,7 +39,10 @@ export default function FichaCategoria({
     if (alPresionar) {
       alPresionar();
     } else {
-      router.push(`/Pestanas/Categorias/IdCategoria?idCategoria=${categoria.id}` as any);
+      router.push({
+        pathname: '/Pestanas/Categorias/[IdCategoria]',
+        params: { IdCategoria: categoria.id },
+      });
     }
   };
 

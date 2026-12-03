@@ -1,13 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
-import {
-  Image,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import PantallaBase from "@/components/disposicion/PantallaBase";
@@ -31,8 +25,6 @@ import {
   filtrarPorPeriodo,
 } from "@/utilidades/resumenFinanciero";
 
-const PORCENTAJE_META_DEMO = 40;
-
 const OPCIONES_PERIODO: {
   valor: Periodo;
   etiqueta: string;
@@ -48,27 +40,15 @@ type PropsFilaEstadistica = {
   valor: string;
 };
 
-function FilaEstadistica({
-  icono,
-  etiqueta,
-  valor,
-}: PropsFilaEstadistica) {
+function FilaEstadistica({ icono, etiqueta, valor }: PropsFilaEstadistica) {
   return (
     <View style={styles.filaEstadistica}>
-      <Ionicons
-        name={icono}
-        size={26}
-        color={colores.textoPrincipal}
-      />
+      <Ionicons name={icono} size={26} color={colores.textoPrincipal} />
 
       <View style={styles.textosEstadistica}>
-        <Text style={styles.etiquetaEstadistica}>
-          {etiqueta}
-        </Text>
+        <Text style={styles.etiquetaEstadistica}>{etiqueta}</Text>
 
-        <Text style={styles.valorEstadistica}>
-          {valor}
-        </Text>
+        <Text style={styles.valorEstadistica}>{valor}</Text>
       </View>
     </View>
   );
@@ -77,12 +57,7 @@ function FilaEstadistica({
 export default function Inicio() {
   const insets = useSafeAreaInsets();
 
-  const {
-    movimientos,
-    cargando,
-    error,
-    reintentar,
-  } = useMovimientos();
+  const { movimientos, cargando, error, reintentar } = useMovimientos();
 
   const [periodo, setPeriodo] = useState<Periodo>("mensual");
 
@@ -90,15 +65,12 @@ export default function Inicio() {
   const resumen = calcularResumen(movimientos);
   const visibles = filtrarPorPeriodo(movimientos, periodo);
 
-  const porcentajeMeta = hayMovimientos
-    ? PORCENTAJE_META_DEMO
-    : 0;
+  // Temporal hasta conectar los aportes reales de las metas.
+  const porcentajeMeta = 0;
 
   // Todos los hooks deben estar antes de estos retornos.
   if (cargando) {
-    return (
-      <PantallaCarga mensaje="Cargando tus movimientos..." />
-    );
+    return <PantallaCarga mensaje="Cargando tus movimientos..." />;
   }
 
   if (error) {
@@ -131,16 +103,10 @@ export default function Inicio() {
           <View style={styles.cabecera}>
             <View style={styles.saludo}>
               <View style={styles.avatar}>
-                <Ionicons
-                  name="person"
-                  size={20}
-                  color={colores.secundario}
-                />
+                <Ionicons name="person" size={20} color={colores.secundario} />
               </View>
 
-              <Text style={styles.textoSaludo}>
-                Hola, Bienvenido
-              </Text>
+              <Text style={styles.textoSaludo}>Hola, Bienvenido</Text>
             </View>
 
             <View style={styles.accionesCabecera}>
@@ -182,11 +148,8 @@ export default function Inicio() {
             gastoTotal={resumen.gastoTotal}
           />
 
-            <PresupuestoMensual
-              movimientos={movimientos}
-              editable
-            />        
-            </View>
+          <PresupuestoMensual movimientos={movimientos} editable />
+        </View>
       }
     >
       <AvisoSinConexion />
@@ -196,28 +159,13 @@ export default function Inicio() {
           <ProgresoCircular
             porcentaje={porcentajeMeta}
             tamano={64}
-            colorFondo={
-              hayMovimientos
-                ? "transparent"
-                : colores.textoPrincipal
-            }
+            colorArco={colores.acento}
+            colorFondo={colores.textoPrincipal}
           >
-            {hayMovimientos ? (
-              <Ionicons
-                name="car-outline"
-                size={30}
-                color={colores.textoPrincipal}
-              />
-            ) : (
-              <Text style={styles.porcentajeMeta}>
-                0%
-              </Text>
-            )}
+            <Text style={styles.porcentajeMeta}>{porcentajeMeta}%</Text>
           </ProgresoCircular>
 
-          <Text style={styles.etiquetaMetas}>
-            {"Ahorro En\nMetas"}
-          </Text>
+          <Text style={styles.etiquetaMetas}>{"Ahorro En\nMetas"}</Text>
         </View>
 
         <View style={styles.divisorVertical} />
@@ -243,21 +191,13 @@ export default function Inicio() {
       <TouchableOpacity
         style={styles.botonAgregarIngreso}
         activeOpacity={0.8}
-        onPress={() =>
-          router.push("/Pestanas/Categorias/Agregar-ingreso")
-        }
+        onPress={() => router.push("/Pestanas/Categorias/Agregar-ingreso")}
         accessibilityRole="button"
         accessibilityLabel="Agregar ingresos"
       >
-        <Ionicons
-          name="add-circle"
-          size={21}
-          color={colores.textoClaro}
-        />
+        <Ionicons name="add-circle" size={21} color={colores.textoClaro} />
 
-        <Text style={styles.textoAgregarIngreso}>
-          Agregar ingresos
-        </Text>
+        <Text style={styles.textoAgregarIngreso}>Agregar ingresos</Text>
       </TouchableOpacity>
 
       <View style={styles.selector}>
@@ -271,16 +211,10 @@ export default function Inicio() {
       {!hayMovimientos ? (
         <View style={styles.vacio}>
           <View style={styles.iconoVacio}>
-            <Ionicons
-              name="wallet-outline"
-              size={26}
-              color={colores.acento}
-            />
+            <Ionicons name="wallet-outline" size={26} color={colores.acento} />
           </View>
 
-          <Text style={styles.tituloVacio}>
-            Aún no tienes movimientos
-          </Text>
+          <Text style={styles.tituloVacio}>Aún no tienes movimientos</Text>
 
           <Text style={styles.textoVacio}>
             {
@@ -350,13 +284,13 @@ const styles = StyleSheet.create({
   },
 
   botonChat: {
-  width: 34,
-  height: 34,
-  borderRadius: 17,
-  backgroundColor: colores.mentaClara,
-  alignItems: "center",
-  justifyContent: "center",
-},
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colores.mentaClara,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 
   imagenChat: {
     width: 35,

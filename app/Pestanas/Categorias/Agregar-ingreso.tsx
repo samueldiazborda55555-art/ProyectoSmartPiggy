@@ -1,10 +1,11 @@
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 
 import EncabezadoPantalla from "@/components/disposicion/EncabezadoPantalla";
 import PantallaBase from "@/components/disposicion/PantallaBase";
 import type {
-    DatosFormulario,
-    Opcion,
+  DatosFormulario,
+  Opcion,
 } from "@/components/finanzas/FormularioMovimiento";
 import FormularioMovimiento from "@/components/finanzas/FormularioMovimiento";
 import { auth } from "@/servicios/firebase";
@@ -19,25 +20,26 @@ const OPCIONES_INGRESO: Opcion[] = [
 ];
 
 export default function AgregarIngreso() {
-  async function guardarIngreso(
-    datos: DatosFormulario
-  ): Promise<void> {
+  const [versionFormulario, setVersionFormulario] = useState(0);
+
+  // Al entrar a esta pantalla se crea un formulario nuevo.
+  useFocusEffect(
+    useCallback(() => {
+      setVersionFormulario((actual) => actual + 1);
+    }, []),
+  );
+
+  async function guardarIngreso(datos: DatosFormulario): Promise<void> {
     const usuario = auth.currentUser;
 
     if (!usuario) {
-      throw new Error(
-        "Debes iniciar sesión para guardar un ingreso."
-      );
+      throw new Error("Debes iniciar sesión para guardar un ingreso.");
     }
 
-    const opcion = OPCIONES_INGRESO.find(
-      (item) => item.id === datos.opcionId
-    );
+    const opcion = OPCIONES_INGRESO.find((item) => item.id === datos.opcionId);
 
     if (!opcion) {
-      throw new Error(
-        "Selecciona una categoría de ingreso."
-      );
+      throw new Error("Selecciona una categoría de ingreso.");
     }
 
     try {
@@ -48,32 +50,24 @@ export default function AgregarIngreso() {
         fecha: fechaFormularioAISO(datos.fecha),
         monto: datos.monto,
         nombre: datos.nombre,
-        ...(datos.mensaje
-          ? { mensaje: datos.mensaje }
-          : {}),
+        ...(datos.mensaje ? { mensaje: datos.mensaje } : {}),
       });
     } catch (error) {
-      console.error(
-        "Error al guardar el ingreso:",
-        error
-      );
+      console.error("Error al guardar el ingreso:", error);
 
-      // El formulario conserva los datos y permite reintentar.
       throw error;
     }
 
-    // Se navega únicamente después de guardar correctamente.
     router.replace("/Pestanas/Inicio");
   }
 
   return (
     <PantallaBase
       conBarra
-      encabezado={
-        <EncabezadoPantalla titulo="Agregar ingresos" />
-      }
+      encabezado={<EncabezadoPantalla titulo="Agregar ingresos" />}
     >
       <FormularioMovimiento
+        key={versionFormulario}
         opciones={OPCIONES_INGRESO}
         etiquetaOpcion="Categoría"
         textoOpcion="Selecciona la categoría"
