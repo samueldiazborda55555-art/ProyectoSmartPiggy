@@ -39,6 +39,8 @@ export default function ItemMovimiento({
   onPress,
 }: Props) {
   const esGasto = movimiento.tipo === "gasto";
+  const etiqueta =
+  movimiento.etiqueta ?? movimiento.mensaje;
 
   // La variante solo cambia el fondo del ícono.
   const colorIcono =
@@ -87,7 +89,7 @@ export default function ItemMovimiento({
         </Text>
       </View>
 
-      {!!movimiento.mensaje && (
+      {!!etiqueta && (
         <>
           <View style={styles.divisor} />
 
@@ -95,7 +97,7 @@ export default function ItemMovimiento({
             style={styles.etiqueta}
             numberOfLines={1}
           >
-            {movimiento.mensaje}
+            {etiqueta}
           </Text>
 
           <View style={styles.divisor} />

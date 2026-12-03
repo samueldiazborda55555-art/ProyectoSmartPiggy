@@ -244,7 +244,7 @@ export default function Inicio() {
         style={styles.botonAgregarIngreso}
         activeOpacity={0.8}
         onPress={() =>
-          router.push("/Pestanas/Inicio/Agregar-ingreso")
+          router.push("/Pestanas/Categorias/Agregar-ingreso")
         }
         accessibilityRole="button"
         accessibilityLabel="Agregar ingresos"

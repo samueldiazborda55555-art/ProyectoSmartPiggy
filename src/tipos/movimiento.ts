@@ -1,6 +1,6 @@
-import { CategoriaId } from './categoria';
+import type { CategoriaId } from "./categoria";
 
-export type TipoMovimiento = 'ingreso' | 'gasto';
+export type TipoMovimiento = "ingreso" | "gasto";
 
 export interface Movimiento {
   id: string;
@@ -9,5 +9,6 @@ export interface Movimiento {
   monto: number;
   nombre: string;
   categoriaId: CategoriaId;
+  etiqueta?: string;
   mensaje?: string;
 }
